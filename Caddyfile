@@ -1,6 +1,16 @@
-﻿# Si tienes dominio, reemplaza :80 por tu dominio (ej: app.tudominio.com)
-# Caddy obtendrá y renovará automáticamente los certificados SSL Let's Encrypt.
-:80 {
+﻿# Si APP_DOMAIN está definido (ej: vertical-erp.duckdns.org), Caddy emite y renueva
+# automáticamente certificados SSL Let's Encrypt y redirige HTTP -> HTTPS.
+# Si no está definido, responde en :80 para acceso directo por IP.
+{$APP_DOMAIN::80} {
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "DENY"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        Permissions-Policy "camera=(), microphone=(), geolocation=()"
+        -Server
+    }
+
     # Proxy inverso hacia el backend FastAPI (que sirve la API y la SPA)
     reverse_proxy backend:8080 {
         header_up Host {host}

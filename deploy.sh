@@ -1,13 +1,19 @@
 #!/bin/bash
 set -e
 
+if [ -f ".env" ]; then
+    set -a
+    . ./.env
+    set +a
+fi
+
 echo "=================================================="
 echo "?? Iniciando despliegue de SaaS Vertical..."
 echo "=================================================="
 
 # 1. Actualizar repositorio si aplica
 if [ -d ".git" ]; then
-    echo "?? Actualizando cÛdigo desde Git..."
+    echo "?? Actualizando c√≥digo desde Git..."
     git pull origin main || true
 fi
 
@@ -15,15 +21,19 @@ fi
 echo "?? Levantando contenedores Docker..."
 docker compose -f docker-compose.prod.yml up -d --build
 
-# 3. Esperar que PostgreSQL estÈ listo
+# 3. Esperar que PostgreSQL est√© listo
 echo "? Esperando inicio de la base de datos..."
 sleep 6
 
-# 4. Sembrar datos iniciales si la base de datos est· vacÌa (tenant demo)
+# 4. Sembrar datos iniciales si la base de datos est√° vac√≠a (tenant demo)
 echo "?? Inicializando tenant demo..."
 docker compose -f docker-compose.prod.yml exec -T backend python seed_demo.py || true
 
 echo "=================================================="
-echo "? Despliegue completado exitosamente!"
-echo "?? Abre en tu navegador: http://$(curl -s ifconfig.me)"
+echo "‚úÖ Despliegue completado exitosamente!"
+if [ -n "$APP_DOMAIN" ] && [ "${APP_DOMAIN#:}" = "$APP_DOMAIN" ]; then
+    echo "üåê Abre en tu navegador: https://$APP_DOMAIN"
+else
+    echo "üåê Abre en tu navegador: http://$(curl -s ifconfig.me)"
+fi
 echo "=================================================="

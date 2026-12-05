@@ -40,6 +40,24 @@ class Settings(BaseSettings):
     FACTUS_NUMBERING_RANGE_ID: int = 389
     FACTUS_ENVIRONMENT: str = "sandbox"  # "sandbox", "production", or "simulation"
 
+    # Domain, HTTPS & CORS
+    APP_DOMAIN: str = ""
+    ALLOWED_ORIGINS: str = "*"
+
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    def get_allowed_origins(self) -> list[str]:
+        """Resuelve orígenes CORS permitidos según ALLOWED_ORIGINS o APP_DOMAIN."""
+        raw_origins = self.ALLOWED_ORIGINS.strip()
+        if raw_origins and raw_origins != "*":
+            parsed = [origin.strip() for origin in raw_origins.split(",") if origin.strip()]
+            if parsed:
+                return parsed
+
+        domain = self.APP_DOMAIN.strip()
+        if domain and not domain.startswith(":"):
+            return [f"https://{domain}"]
+
+        return ["*"]
 
 settings = Settings()
