@@ -1,9 +1,13 @@
 ﻿import urllib.request
 import json
+import os
 import time
 
-base_url = 'http://localhost/api/v1'
-api_key = 'sk_live__0HOO0H8lm5KvFaWGwRmrGwZomp0Telg'
+base_url = os.getenv("SAS_BASE_URL", "http://localhost/api/v1")
+api_key = os.getenv("SAS_VERTICAL_API_KEY", "")
+
+if not api_key:
+    raise SystemExit("Define SAS_VERTICAL_API_KEY en tu entorno antes de ejecutar este test.")
 
 headers = {
     'x-api-key': api_key,

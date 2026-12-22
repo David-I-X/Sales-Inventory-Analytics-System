@@ -1,7 +1,8 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { IconMenu2, IconPlus } from '@tabler/icons-react';
+import { IconMenu2, IconMoon, IconSun } from '@tabler/icons-react';
 import { useAuth } from '../../context/AuthContext';
+import { useTheme } from '../../hooks/useTheme';
 import { BrandLogo } from '../brand/BrandLogo';
 
 interface HeaderProps {
@@ -10,7 +11,8 @@ interface HeaderProps {
 }
 
 export const Header: React.FC<HeaderProps> = ({ title, onOpenMobileMenu }) => {
-  const { user, hasModule } = useAuth();
+  const { user } = useAuth();
+  const { theme, toggleTheme } = useTheme();
 
   const getInitials = (name: string = '') => {
     return name
@@ -48,16 +50,19 @@ export const Header: React.FC<HeaderProps> = ({ title, onOpenMobileMenu }) => {
       </div>
 
       <div className="flex items-center gap-2.5 shrink-0">
-        {hasModule('dian_invoicing') && (
-          <Link to="/invoices" className="btn btn-primary btn-sm md:h-9 md:px-3.5 md:text-[13px]">
-            <IconPlus size={15} stroke={2.4} />
-            <span className="hidden sm:inline">Nueva Factura DIAN</span>
-            <span className="sm:hidden">Factura</span>
-          </Link>
-        )}
+        <button
+          type="button"
+          onClick={toggleTheme}
+          className="btn btn-secondary btn-sm hidden sm:inline-flex"
+          aria-label="Alternar tema visual"
+          title={theme === 'light' ? 'Cambiar a Modo Oscuro' : 'Cambiar a Modo Claro'}
+        >
+          {theme === 'light' ? <IconMoon size={14} /> : <IconSun size={14} />}
+          <span>{theme === 'light' ? 'Modo Oscuro' : 'Modo Claro'}</span>
+        </button>
 
-        <div className="hidden sm:flex items-center gap-2.5 pl-2 border-l border-[var(--border-subtle)]">
-          <div className="text-right flex flex-col leading-tight">
+        <div className="flex items-center gap-2.5 sm:pl-2 sm:border-l sm:border-[var(--border-subtle)]">
+          <div className="hidden sm:flex text-right flex-col leading-tight">
             <span className="text-[12.5px] font-semibold text-[var(--text-primary)]">
               {user?.full_name || 'Usuario'}
             </span>
@@ -65,9 +70,9 @@ export const Header: React.FC<HeaderProps> = ({ title, onOpenMobileMenu }) => {
               {user?.role === 'admin' ? 'Admin' : 'Visualizador'}
             </span>
           </div>
-          <div className="avatar" title={user?.full_name || user?.email}>
+          <Link to="/profile" className="avatar hover:opacity-90 transition-opacity" title={user?.full_name || user?.email}>
             {getInitials(user?.full_name || user?.email || 'U')}
-          </div>
+          </Link>
         </div>
       </div>
     </header>

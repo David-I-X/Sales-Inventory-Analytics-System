@@ -58,8 +58,8 @@ export default function Users() {
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <div className="p-1 rounded bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
-              <IconUsersGroup size={16} />
+            <div className="icon-box icon-box-brand">
+              <IconUsersGroup size={18} />
             </div>
             <h1 className="text-2xl font-bold tracking-tight text-primary">Gestión de Usuarios del Tenant</h1>
           </div>
@@ -76,7 +76,7 @@ export default function Users() {
       {error && (
         <div className="alert-banner alert-banner-danger">
           <div className="flex items-center gap-2">
-            <IconAlertCircle size={18} className="text-red-500 shrink-0" />
+            <IconAlertCircle size={18} className="text-[var(--status-danger-text)] shrink-0" />
             <span>{error}</span>
           </div>
         </div>
@@ -101,7 +101,7 @@ export default function Users() {
                   <tr>
                     <td colSpan={5} className="text-center py-10 text-secondary text-sm">
                       <div className="flex flex-col items-center justify-center gap-2">
-                        <div className="animate-spin w-6 h-6 border-2 border-indigo-500 border-t-transparent rounded-full" />
+                        <div className="animate-spin w-6 h-6 border-2 spinner-brand rounded-full" />
                         <span>Cargando usuarios...</span>
                       </div>
                     </td>
@@ -117,21 +117,30 @@ export default function Users() {
                     <tr key={u.id}>
                       <td>
                         <div className="flex items-center gap-2.5">
-                          <div className="avatar w-7 h-7 text-xs font-semibold">
-                            {u.full_name ? u.full_name.substring(0, 2).toUpperCase() : <IconUser size={14} />}
+                          <div className="avatar">
+                            {u.full_name
+                              ? u.full_name
+                                  .trim()
+                                  .split(/\s+/)
+                                  .filter(Boolean)
+                                  .map((n) => n[0])
+                                  .join('')
+                                  .toUpperCase()
+                                  .substring(0, 2)
+                              : <IconUser size={14} />}
                           </div>
-                          <span className="font-medium text-primary">{u.full_name || 'Sin nombre'}</span>
+                          <span className="font-medium text-[var(--text-primary)]">{u.full_name || 'Sin nombre'}</span>
                         </div>
                       </td>
                       <td className="font-mono text-sm">{u.email}</td>
                       <td>
                         {u.role === 'admin' ? (
-                          <span className="badge badge-purple">
+                          <span className="badge badge-success">
                             <IconShield size={12} />
                             <span>Administrador</span>
                           </span>
                         ) : (
-                          <span className="badge badge-info">
+                          <span className="badge badge-neutral">
                             <IconUser size={12} />
                             <span>Visualizador</span>
                           </span>
@@ -142,8 +151,14 @@ export default function Users() {
                           {u.is_active ? 'Activo' : 'Inactivo'}
                         </span>
                       </td>
-                      <td className="text-sm text-secondary">
-                        {u.created_at ? new Date(u.created_at).toLocaleDateString('es-CO') : '-'}
+                      <td className="font-mono tabular-nums text-xs text-secondary">
+                        {u.created_at
+                          ? new Date(u.created_at).toLocaleDateString('es-CO', {
+                              day: '2-digit',
+                              month: '2-digit',
+                              year: 'numeric',
+                            })
+                          : '-'}
                       </td>
                     </tr>
                   ))

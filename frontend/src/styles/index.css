@@ -288,6 +288,25 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Safe semantic aliases inside @layer utilities so Tailwind utilities always stay consistent */
+@layer utilities {
+  .border-default {
+    border-color: var(--border-subtle);
+  }
+  .bg-elevated {
+    background-color: var(--bg-surface);
+  }
+  .text-primary {
+    color: var(--text-primary);
+  }
+  .text-secondary {
+    color: var(--text-secondary);
+  }
+  .text-muted {
+    color: var(--text-muted);
+  }
+}
+
 /* Scrollbar */
 ::-webkit-scrollbar {
   width: 6px;

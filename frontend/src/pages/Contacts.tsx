@@ -125,13 +125,13 @@ export default function Contacts() {
     const val = score ?? 0;
     const formatted = val.toFixed(1);
     if (val >= 7.0 || val >= 70) {
-      return <span className="badge badge-success font-mono">{formatted}</span>;
+      return <span className="badge badge-success font-mono tabular-nums">{formatted}</span>;
     }
     if (val >= 4.0 || val >= 40) {
-      return <span className="badge badge-warning font-mono">{formatted}</span>;
+      return <span className="badge badge-warning font-mono tabular-nums">{formatted}</span>;
     }
     return (
-      <span className="badge font-mono bg-gray-500/10 text-gray-600 dark:text-gray-400 border-gray-500/20">
+      <span className="badge badge-neutral font-mono tabular-nums">
         {formatted}
       </span>
     );
@@ -142,8 +142,8 @@ export default function Contacts() {
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div className="flex items-center gap-3">
-          <div className="p-2 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 shrink-0">
-            <IconUsers size={24} />
+          <div className="icon-box icon-box-brand">
+            <IconUsers size={20} />
           </div>
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-primary">Directorio de Contactos</h1>
@@ -162,7 +162,7 @@ export default function Contacts() {
       {error && (
         <div className="alert-banner alert-banner-danger">
           <div className="flex items-center gap-2">
-            <IconAlertCircle size={18} className="text-red-500 shrink-0" />
+            <IconAlertCircle size={18} className="text-[var(--status-danger-text)] shrink-0" />
             <span>{error}</span>
           </div>
         </div>
@@ -223,7 +223,7 @@ export default function Contacts() {
         <div className="card-body p-0">
           {isLoading ? (
             <div className="py-20 text-center text-secondary flex flex-col items-center justify-center gap-3">
-              <div className="animate-spin w-9 h-9 border-3 border-indigo-500 border-t-transparent rounded-full"></div>
+              <div className="animate-spin w-9 h-9 border-2 spinner-brand rounded-full"></div>
               <p className="font-medium text-sm">Cargando contactos...</p>
             </div>
           ) : filteredContacts.length === 0 ? (
@@ -247,21 +247,21 @@ export default function Contacts() {
                   {filteredContacts.map(contact => (
                     <tr key={contact.id}>
                       <td className="font-medium text-primary text-sm">{contact.name}</td>
-                      <td className="font-mono text-sm text-secondary">{contact.phone || '-'}</td>
+                      <td className="font-mono tabular-nums text-xs text-secondary">{contact.phone || '-'}</td>
                       <td className="text-sm text-secondary">{contact.email || '-'}</td>
                       <td>{getFunnelBadge(contact.funnel_stage || 'new')}</td>
                       <td>{getLeadScoreBadge(contact.lead_score)}</td>
                       <td className="text-right">
                         <div className="flex items-center justify-end gap-1.5">
                           <button 
-                            className="btn btn-sm btn-secondary p-1.5 text-secondary hover:text-indigo-600 dark:hover:text-indigo-400 hover:border-indigo-500 rounded-md transition-colors shadow-xs" 
+                            className="btn btn-sm btn-secondary p-1.5" 
                             onClick={() => handleOpenModal(contact)} 
                             title="Editar contacto"
                           >
                             <IconEdit size={15} />
                           </button>
                           <button 
-                            className="btn btn-sm btn-secondary p-1.5 text-red-500 hover:text-red-600 dark:hover:text-red-400 hover:border-red-500 hover:bg-red-500/10 rounded-md transition-colors shadow-xs" 
+                            className="btn btn-sm btn-danger p-1.5" 
                             onClick={() => handleDelete(contact.id)} 
                             title="Eliminar contacto"
                           >
@@ -284,8 +284,8 @@ export default function Contacts() {
           <div className="modal">
             <div className="modal-header">
               <div className="flex items-center gap-2">
-                <div className="p-1 rounded bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
-                  {editingContact ? <IconEdit size={18} /> : <IconPlus size={18} />}
+                <div className="icon-box icon-box-sm icon-box-brand">
+                  {editingContact ? <IconEdit size={16} /> : <IconPlus size={16} />}
                 </div>
                 <h3 className="font-bold text-base text-primary">
                   {editingContact ? 'Editar Contacto' : 'Nuevo Contacto'}

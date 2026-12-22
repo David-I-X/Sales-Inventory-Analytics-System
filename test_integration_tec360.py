@@ -1,8 +1,12 @@
 import httpx
+import os
 import sys
 
-BASE_URL = "http://localhost:8080/api/v1"
-API_KEY = "sk_live__0HOO0H8lm5KvFaWGwRmrGwZomp0Telg"
+BASE_URL = os.getenv("SAS_BASE_URL", "http://localhost:8080/api/v1")
+API_KEY = os.getenv("SAS_VERTICAL_API_KEY", "")
+
+if not API_KEY:
+    raise SystemExit("Define SAS_VERTICAL_API_KEY en tu entorno antes de ejecutar este test.")
 
 headers = {
     "x-api-key": API_KEY,

@@ -180,11 +180,16 @@ export default function Invoices() {
     <div className="space-y-6">
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-primary">Facturación Electrónica DIAN</h1>
-          <p className="text-xs text-secondary mt-0.5">
-            Emisión, timbrado electrónico con CUFE y seguimiento en tiempo real
-          </p>
+        <div className="flex items-center gap-3">
+          <div className="icon-box icon-box-brand">
+            <IconFileInvoice size={18} />
+          </div>
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">Facturación Electrónica DIAN</h1>
+            <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+              Emisión, timbrado electrónico con CUFE y seguimiento en tiempo real
+            </p>
+          </div>
         </div>
         <div className="flex items-center gap-2.5">
           <button className="btn btn-secondary flex items-center gap-1.5" onClick={fetchData} title="Actualizar datos">
@@ -193,7 +198,7 @@ export default function Invoices() {
           </button>
           <button className="btn btn-primary flex items-center gap-1.5" onClick={() => setIsPanelOpen(true)}>
             <IconPlus size={16} />
-            <span>+ Nueva Factura</span>
+            <span>Nueva Factura</span>
           </button>
         </div>
       </div>
@@ -201,7 +206,7 @@ export default function Invoices() {
       {error && (
         <div className="alert-banner alert-banner-danger">
           <div className="flex items-center gap-2">
-            <IconAlertTriangle size={18} className="text-red-500 shrink-0" />
+            <IconAlertTriangle size={18} className="text-[var(--status-danger-text)] shrink-0" />
             <span>{error}</span>
           </div>
         </div>
@@ -216,14 +221,14 @@ export default function Invoices() {
         </div>
         <div className="stat-card">
           <div className="stat-label">Total Facturado</div>
-          <div className="stat-value text-emerald-600 dark:text-emerald-400">
+          <div className="stat-value text-[var(--text-primary)]">
             {formatMoney(invoices.reduce((sum, inv) => sum + (inv.total || 0), 0))}
           </div>
           <div className="text-[11px] text-muted font-medium">Incluye IVA 19%</div>
         </div>
         <div className="stat-card">
           <div className="stat-label">Aceptadas DIAN</div>
-          <div className="stat-value text-indigo-600 dark:text-indigo-400">
+          <div className="stat-value text-[var(--status-success-text)]">
             {invoices.filter(i => (i.dian_status || 'accepted') === 'accepted').length}
           </div>
           <div className="text-[11px] text-muted font-medium">Validación DIAN exitosa</div>
@@ -251,7 +256,7 @@ export default function Invoices() {
                 <tr>
                   <td colSpan={8} className="text-center py-16">
                     <div className="flex flex-col items-center justify-center gap-3 text-secondary">
-                      <div className="animate-spin w-9 h-9 border-3 border-indigo-500 border-t-transparent rounded-full"></div>
+                      <div className="animate-spin w-9 h-9 border-2 spinner-brand rounded-full"></div>
                       <p className="font-medium text-xs">Cargando facturas DIAN...</p>
                     </div>
                   </td>
@@ -259,7 +264,7 @@ export default function Invoices() {
               ) : error ? (
                 <tr>
                   <td colSpan={8} className="text-center py-12">
-                    <div className="flex flex-col items-center justify-center gap-2 text-red-500">
+                    <div className="flex flex-col items-center justify-center gap-2 text-[var(--status-danger-text)]">
                       <IconAlertTriangle size={36} />
                       <p className="text-sm font-medium">{error}</p>
                     </div>
@@ -277,8 +282,11 @@ export default function Invoices() {
                 </tr>
               ) : (
                 invoices.map(invoice => {
-                  const pdfUrl = invoice.pdf_url || (invoice.dian_response?.data as Record<string, unknown> | undefined)?.links && ((invoice.dian_response?.data as Record<string, unknown>).links as Record<string, string>).public_url;
-                  const qrUrl = invoice.qr_url || (invoice.dian_response?.data as Record<string, unknown> | undefined)?.links && ((invoice.dian_response?.data as Record<string, unknown>).links as Record<string, string>).qr;
+                  const dianLinks = (
+                    invoice.dian_response?.data as { links?: { public_url?: string; qr?: string } } | undefined
+                  )?.links;
+                  const pdfUrl = invoice.pdf_url || dianLinks?.public_url;
+                  const qrUrl = invoice.qr_url || dianLinks?.qr;
 
                   return (
                     <tr key={invoice.id}>
@@ -286,8 +294,14 @@ export default function Invoices() {
                       <td>
                         <span className="font-semibold text-primary">{getContactName(invoice.contact_id)}</span>
                       </td>
-                      <td className="text-xs text-muted font-mono">
-                        {invoice.issued_at ? new Date(invoice.issued_at).toLocaleDateString('es-CO') : '-'}
+                      <td className="text-xs text-[var(--text-muted)] font-mono tabular-nums">
+                        {invoice.issued_at
+                          ? new Date(invoice.issued_at).toLocaleDateString('es-CO', {
+                              day: '2-digit',
+                              month: '2-digit',
+                              year: 'numeric',
+                            })
+                          : '-'}
                       </td>
                       <td className="text-right font-mono text-muted text-xs">
                         {formatMoney(invoice.subtotal)}
@@ -311,7 +325,7 @@ export default function Invoices() {
                               href={String(pdfUrl)}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="px-2 py-1 rounded bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 flex items-center gap-1 text-[11px] font-medium transition-colors"
+                              className="btn-link"
                               title="Ver Factura en PDF (Factus)"
                             >
                               <IconFileText size={13} />
@@ -323,7 +337,7 @@ export default function Invoices() {
                               href={String(qrUrl)}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="px-2 py-1 rounded bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-100 flex items-center gap-1 text-[11px] font-medium transition-colors"
+                              className="badge badge-dian hover:opacity-90 transition-opacity"
                               title="Verificar en DIAN (Catálogo VPFE)"
                             >
                               <IconQrcode size={13} />
@@ -346,11 +360,11 @@ export default function Invoices() {
 
       {/* Slide-over Panel: Nueva Factura */}
       {isPanelOpen && (
-        <div className="fixed top-0 right-0 bottom-0 w-[480px] max-w-full bg-[var(--bg-surface)] border-l border-[var(--border-default)] shadow-2xl z-50 flex flex-col">
-          <div className="p-4 border-b border-[var(--border-default)] flex items-center justify-between bg-[var(--bg-surface)]">
-            <div className="flex items-center gap-2 text-primary font-bold">
-              <div className="p-1.5 rounded-md bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
-                <IconFileInvoice size={18} />
+        <div className="fixed top-0 right-0 bottom-0 w-[480px] max-w-full bg-[var(--bg-canvas)] border-l border-[var(--border-subtle)] z-50 flex flex-col">
+          <div className="p-4 border-b border-[var(--border-subtle)] flex items-center justify-between bg-[var(--bg-canvas)]">
+            <div className="flex items-center gap-2 text-[var(--text-primary)] font-bold">
+              <div className="icon-box icon-box-sm icon-box-brand">
+                <IconFileInvoice size={16} />
               </div>
               <h3 className="text-base tracking-tight">Nueva Factura Electrónica</h3>
             </div>
@@ -397,18 +411,18 @@ export default function Invoices() {
                 </div>
 
                 {catalogItems.length > 0 && (
-                  <div className="flex items-center gap-2 p-2 rounded-lg bg-indigo-500/10 border border-indigo-500/20">
-                    <IconBolt size={15} className="text-indigo-400 shrink-0" />
+                  <div className="flex items-center gap-2 p-2.5 rounded-lg bg-[var(--brand-subtle)] border border-[var(--brand-border)]">
+                    <IconBolt size={15} className="text-[var(--status-success-text)] shrink-0" />
                     <select
                       value=""
                       onChange={(e) => {
                         if (e.target.value) handleInsertCatalogItem(e.target.value);
                       }}
-                      className="w-full bg-transparent text-xs font-medium text-indigo-400 focus:outline-hidden"
+                      className="w-full bg-transparent text-xs font-medium text-[var(--status-success-text)] focus:outline-hidden"
                     >
-                      <option value="">⚡ Seleccionar Servicio / Producto del Catálogo...</option>
+                      <option value="" className="text-[var(--text-primary)] bg-[var(--bg-canvas)]">Seleccionar Servicio / Producto del Catálogo...</option>
                       {catalogItems.map(c => (
-                        <option key={c.id} value={c.id} className="text-slate-900 dark:text-white bg-white dark:bg-slate-900">
+                        <option key={c.id} value={c.id} className="text-[var(--text-primary)] bg-[var(--bg-canvas)]">
                           {c.item_type === 'service' ? '[Servicio]' : `[${c.sku}]`} {c.name} — {formatMoney(Number(c.sale_price))}
                         </option>
                       ))}
@@ -468,7 +482,7 @@ export default function Invoices() {
                           >
                             <option value="">Rellenar fila desde Catálogo...</option>
                             {catalogItems.map(c => (
-                              <option key={c.id} value={c.id} className="text-slate-900 dark:text-white bg-white dark:bg-slate-900">
+                              <option key={c.id} value={c.id} className="text-[var(--text-primary)] bg-[var(--bg-canvas)]">
                                 {c.item_type === 'service' ? '[SRV]' : '[PRD]'} {c.name} ({formatMoney(Number(c.sale_price))})
                               </option>
                             ))}
@@ -490,9 +504,9 @@ export default function Invoices() {
                   <span>IVA (19%):</span>
                   <span className="font-mono font-medium text-primary">{formatMoney(calculateTotals().tax_amount)}</span>
                 </div>
-                <div className="flex justify-between font-bold text-sm border-t border-[var(--border-default)] pt-2 text-primary">
+                <div className="flex justify-between font-bold text-sm border-t border-[var(--border-subtle)] pt-2 text-[var(--text-primary)]">
                   <span>Total a Pagar:</span>
-                  <span className="font-mono text-indigo-600 dark:text-indigo-400 font-bold">{formatMoney(calculateTotals().total_amount)}</span>
+                  <span className="font-mono tabular-nums text-[var(--status-success-text)] font-bold">{formatMoney(calculateTotals().total_amount)}</span>
                 </div>
               </div>
             </form>

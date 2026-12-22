@@ -153,6 +153,12 @@
   border-radius: var(--radius-lg);
   max-width: 100%;
   overflow-x: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.segmented-control::-webkit-scrollbar {
+  display: none;
 }
 
 .segmented-item {
@@ -206,8 +212,14 @@
 }
 
 .segmented-item-active .segmented-item-badge {
-  background-color: rgba(255, 255, 255, 0.22);
-  color: var(--brand-on-primary);
+  background-color: #FFFFFF;
+  color: #065F46;
+}
+
+[data-theme='dark'] .segmented-item-active .segmented-item-badge,
+.dark .segmented-item-active .segmented-item-badge {
+  background-color: #09090B;
+  color: #34D399;
 }
 
 /* ==========================================================================
@@ -253,6 +265,20 @@
 .input::placeholder {
   color: var(--text-muted);
   opacity: 1;
+}
+
+select.input {
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2363636E' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  padding-right: 32px;
+}
+
+[data-theme='dark'] select.input,
+.dark select.input {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23A1A1AA' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }
 
 .input-error {
@@ -432,6 +458,12 @@
   font-size: 13px;
   color: var(--text-primary);
   vertical-align: middle;
+}
+
+.table th.text-right,
+.table td.text-right {
+  text-align: right;
+  white-space: nowrap;
 }
 
 .table tbody tr {
@@ -636,6 +668,60 @@
   color: var(--text-primary);
 }
 
+.alert-banner-success {
+  background-color: var(--status-success-bg);
+  border-color: var(--status-success-border);
+  color: var(--text-primary);
+}
+
+/* ==========================================================================
+   TOGGLE SWITCHES (Accessible Bimodal Standard)
+   ========================================================================== */
+.toggle-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 42px;
+  height: 24px;
+  padding: 2px;
+  border-radius: var(--radius-full);
+  background-color: var(--text-muted);
+  border: 1px solid var(--text-muted);
+  cursor: pointer;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast), opacity var(--transition-fast);
+  flex-shrink: 0;
+}
+
+.toggle-switch:focus-visible {
+  outline: 2px solid var(--brand-primary);
+  outline-offset: 2px;
+}
+
+.toggle-switch:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.toggle-switch-on {
+  background-color: var(--brand-solid);
+  border-color: var(--brand-solid);
+}
+
+.toggle-switch-thumb {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--radius-full);
+  background-color: var(--bg-canvas);
+  transform: translateX(0);
+  transition: transform var(--transition-fast), background-color var(--transition-fast);
+}
+
+.toggle-switch-on .toggle-switch-thumb {
+  background-color: var(--brand-on-primary);
+  transform: translateX(18px);
+}
+
 /* ==========================================================================
    MODALS & OVERLAYS
    ========================================================================== */
@@ -728,5 +814,61 @@
 
 .animate-spin {
   animation: spin 1s linear infinite;
+}
+
+/* ==========================================================================
+   ICON BOXES & SPINNERS (DESIGN.md Token Standard)
+   ========================================================================== */
+.icon-box {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-md);
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.icon-box-sm {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm);
+}
+
+.icon-box-brand {
+  background-color: var(--brand-subtle);
+  border-color: var(--brand-border);
+  color: var(--status-success-text);
+}
+
+.icon-box-ml {
+  background-color: var(--ml-subtle);
+  border-color: var(--ml-border);
+  color: var(--ml-text);
+}
+
+.icon-box-warning {
+  background-color: var(--status-warning-bg);
+  border-color: var(--status-warning-border);
+  color: var(--status-warning-text);
+}
+
+.icon-box-danger {
+  background-color: var(--status-danger-bg);
+  border-color: var(--status-danger-border);
+  color: var(--status-danger-text);
+}
+
+.spinner-brand {
+  border-color: var(--brand-primary);
+  border-top-color: transparent;
+}
+
+.spinner-ml {
+  border-color: var(--ml-accent);
+  border-top-color: transparent;
 }
 }

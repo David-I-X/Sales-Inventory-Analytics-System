@@ -1,0 +1,1332 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vertical — ERP Modules Design Board (1440×900 Light/Dark, ML Dark & Mobile 390×844)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg-canvas: #FFFFFF;
+      --bg-surface: #FAFAFA;
+      --bg-subtle: #F4F4F5;
+      --border-subtle: #E4E4E7;
+      --border-strong: #D4D4D8;
+      --text-primary: #09090B;
+      --text-secondary: #52525B;
+      --text-muted: #63636E;
+      --brand-primary: #059669;
+      --brand-solid: #047857;
+      --brand-on-primary: #FFFFFF;
+      --brand-hover: #065F46;
+      --brand-subtle: #ECFDF5;
+      --brand-border: #A7F3D0;
+      --ml-accent: #7C3AED;
+      --ml-text: #6D28D9;
+      --ml-subtle: #F5F3FF;
+      --ml-border: #DDD6FE;
+      --status-success-text: #065F46;
+      --status-success-bg: #ECFDF5;
+      --status-success-border: #A7F3D0;
+      --status-warning-text: #92400E;
+      --status-warning-bg: #FFFBEB;
+      --status-warning-border: #FDE68A;
+      --status-danger-text: #991B1B;
+      --status-danger-bg: #FEF2F2;
+      --status-danger-border: #FECACA;
+      --seg-active-badge-bg: #FFFFFF;
+      --seg-active-badge-fg: #065F46;
+      --font-sans: 'Geist', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'Geist Mono', 'JetBrains Mono', monospace;
+    }
+
+    .theme-dark {
+      --bg-canvas: #09090B;
+      --bg-surface: #111114;
+      --bg-subtle: #18181B;
+      --border-subtle: #27272A;
+      --border-strong: #3F3F46;
+      --text-primary: #FAFAFA;
+      --text-secondary: #A1A1AA;
+      --text-muted: #8E8E98;
+      --brand-primary: #10B981;
+      --brand-solid: #10B981;
+      --brand-on-primary: #09090B;
+      --brand-hover: #34D399;
+      --brand-subtle: rgba(16, 185, 129, 0.12);
+      --brand-border: rgba(16, 185, 129, 0.28);
+      --ml-accent: #8B5CF6;
+      --ml-text: #C4B5FD;
+      --ml-subtle: rgba(139, 92, 246, 0.12);
+      --ml-border: rgba(139, 92, 246, 0.28);
+      --status-success-text: #34D399;
+      --status-success-bg: rgba(16, 185, 129, 0.12);
+      --status-success-border: rgba(16, 185, 129, 0.28);
+      --status-warning-text: #FCD34D;
+      --status-warning-bg: rgba(245, 158, 11, 0.12);
+      --status-warning-border: rgba(245, 158, 11, 0.28);
+      --status-danger-text: #FCA5A5;
+      --status-danger-bg: rgba(239, 68, 68, 0.12);
+      --status-danger-border: rgba(239, 68, 68, 0.28);
+      --seg-active-badge-bg: #09090B;
+      --seg-active-badge-fg: #34D399;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background: #E4E4E7;
+      color: #09090B;
+      -webkit-font-smoothing: antialiased;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 32px;
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Exact artboard frames */
+    .board-desktop {
+      width: 1440px;
+      height: 900px;
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      display: flex;
+      overflow: hidden;
+      position: relative;
+      border: 1px solid #A1A1AA;
+    }
+
+    .board-mobile {
+      width: 390px;
+      height: 844px;
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+      border: 1px solid #A1A1AA;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      width: 240px;
+      flex-shrink: 0;
+      background: var(--bg-surface);
+      border-right: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .sidebar-header {
+      padding: 16px 14px 14px;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .brand-lockup {
+      display: inline-flex;
+      align-items: center;
+      color: var(--text-primary);
+    }
+
+    .tenant-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .tenant-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 9999px;
+      background: var(--brand-primary);
+      flex-shrink: 0;
+    }
+
+    .sidebar-nav {
+      flex: 1;
+      padding: 12px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .nav-section {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .nav-section-title {
+      padding: 6px 10px 4px;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+    }
+
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      border: 1px solid transparent;
+    }
+
+    .nav-item.active {
+      background: var(--brand-subtle);
+      border-color: var(--brand-border);
+      color: var(--status-success-text);
+      font-weight: 600;
+    }
+
+    .sidebar-footer {
+      padding: 10px;
+      border-top: 1px solid var(--border-subtle);
+      background: var(--bg-surface);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    /* Main Column */
+    .main-shell {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-canvas);
+    }
+
+    .header {
+      height: 56px;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 24px;
+      background: var(--bg-canvas);
+      flex-shrink: 0;
+    }
+
+    .breadcrumb {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13.5px;
+    }
+
+    .breadcrumb .muted { color: var(--text-muted); font-weight: 500; }
+    .breadcrumb .current { color: var(--text-primary); font-weight: 600; }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .avatar {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-strong);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    /* Page Content */
+    .content {
+      padding: 24px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    .page-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .page-title-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .page-title {
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      line-height: 1.2;
+      color: var(--text-primary);
+    }
+
+    .page-subtitle {
+      font-size: 13.5px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    .icon-box {
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .icon-box-brand {
+      background: var(--brand-subtle);
+      border-color: var(--brand-border);
+      color: var(--status-success-text);
+    }
+
+    .icon-box-ml {
+      background: var(--ml-subtle);
+      border-color: var(--ml-border);
+      color: var(--ml-text);
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      height: 36px;
+      padding: 0 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      border: 1px solid transparent;
+    }
+
+    .btn-primary {
+      background: var(--brand-solid);
+      color: var(--brand-on-primary);
+    }
+
+    .btn-secondary {
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      border-color: var(--border-strong);
+    }
+
+    .btn-sm {
+      height: 28px;
+      padding: 0 10px;
+      font-size: 12px;
+      border-radius: 6px;
+    }
+
+    /* KPI Strip */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .kpi-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .kpi-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .kpi-label {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+
+    .kpi-value {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 24px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+      line-height: 1.2;
+    }
+
+    .kpi-meta {
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    /* Toolbar */
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .segmented {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+    }
+
+    .seg-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .seg-item.active {
+      background: var(--brand-solid);
+      color: var(--brand-on-primary);
+      font-weight: 600;
+    }
+
+    .seg-badge {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 1px 6px;
+      border-radius: 9999px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-muted);
+    }
+
+    .seg-item.active .seg-badge {
+      background: var(--seg-active-badge-bg);
+      border-color: transparent;
+      color: var(--seg-active-badge-fg);
+    }
+
+    .search-box {
+      width: 280px;
+      height: 36px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-canvas);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 12px;
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+
+    /* Card & Table */
+    .card {
+      background: var(--bg-canvas);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .card-header {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--bg-canvas);
+    }
+
+    .card-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+    }
+
+    th {
+      padding: 10px 16px;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border-subtle);
+      white-space: nowrap;
+    }
+
+    td {
+      padding: 13px 16px;
+      font-size: 13px;
+      color: var(--text-primary);
+      border-bottom: 1px solid var(--border-subtle);
+      vertical-align: middle;
+    }
+
+    tbody tr:last-child td { border-bottom: none; }
+
+    .text-right { text-align: right; }
+
+    /* Badges */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-weight: 500;
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+
+    .badge-neutral {
+      background: var(--bg-subtle);
+      border-color: var(--border-subtle);
+      color: var(--text-secondary);
+    }
+
+    .badge-dian, .badge-success {
+      background: var(--status-success-bg);
+      border-color: var(--status-success-border);
+      color: var(--status-success-text);
+    }
+
+    .badge-warning {
+      background: var(--status-warning-bg);
+      border-color: var(--status-warning-border);
+      color: var(--status-warning-text);
+    }
+
+    .badge-danger {
+      background: var(--status-danger-bg);
+      border-color: var(--status-danger-border);
+      color: var(--status-danger-text);
+    }
+
+    .badge-ml {
+      background: var(--ml-subtle);
+      border-color: var(--ml-border);
+      color: var(--ml-text);
+    }
+
+    /* ML Progress Track */
+    .ml-grid {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr;
+      gap: 16px;
+      flex: 1;
+      min-height: 0;
+    }
+
+    .score-track {
+      height: 6px;
+      width: 96px;
+      border-radius: 9999px;
+      background: var(--bg-subtle);
+      overflow: hidden;
+    }
+
+    .score-fill-ml {
+      height: 100%;
+      border-radius: 9999px;
+      background: var(--ml-accent);
+    }
+
+    .alert-row {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+    }
+
+    .alert-row:last-child { border-bottom: none; }
+
+    /* Mobile Specific */
+    .mob-header {
+      height: 52px;
+      padding: 0 16px;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+      background: var(--bg-canvas);
+    }
+
+    .mob-content {
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    .mob-kpi-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .mob-kpi-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .mob-quote-item {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .mob-quote-item:last-child { border-bottom: none; }
+  </style>
+</head>
+<body>
+
+  <!-- =======================================================================
+       1. DESKTOP LIGHT 1440x900 — Cotizaciones & Presupuestos
+       ======================================================================= -->
+  <section id="board-erp-quotes-light" class="board-desktop">
+    <aside class="sidebar">
+      <div>
+        <div class="sidebar-header">
+          <div class="brand-lockup">
+            <svg width="118" height="26" viewBox="0 0 148 32" fill="none" aria-label="Vertical">
+              <path d="M4.5 9.95C4.5 9.28726 5.03726 8.75 5.7 8.75H9.3C9.96274 8.75 10.5 9.28726 10.5 9.95V21.25L4.5 15.25V9.95Z" fill="currentColor"/>
+              <path d="M13 13.95C13 13.2873 13.5373 12.75 14.2 12.75H17.8C18.4627 12.75 19 13.2873 19 13.95V23.75L16 26.75L13 23.75V13.95Z" fill="currentColor"/>
+              <path d="M21.5 6.45C21.5 5.78726 22.0373 5.25 22.7 5.25H26.3C26.9627 5.25 27.5 5.78726 27.5 6.45V15.25L21.5 21.25V6.45Z" fill="currentColor"/>
+              <text x="38" y="22.5" fill="currentColor" font-family="Geist, Inter, sans-serif" font-size="20" font-weight="700" letter-spacing="-0.03em">Vertical</text>
+            </svg>
+          </div>
+          <div class="tenant-row">
+            <span class="tenant-dot"></span>
+            <span>Distribuidora Los Andes S.A.S.</span>
+          </div>
+        </div>
+
+        <nav class="sidebar-nav">
+          <div class="nav-section">
+            <div class="nav-section-title">Operación</div>
+            <div class="nav-item">Dashboard Ejecutivo</div>
+            <div class="nav-item active">Cotizaciones</div>
+            <div class="nav-item">Facturas DIAN</div>
+            <div class="nav-item">Contabilidad</div>
+            <div class="nav-item">Inventario</div>
+            <div class="nav-item">Compras</div>
+            <div class="nav-item">Contactos</div>
+          </div>
+          <div class="nav-section">
+            <div class="nav-section-title">Sistema</div>
+            <div class="nav-item">Motor Predictivo IA</div>
+            <div class="nav-item">Módulos y Servicios</div>
+            <div class="nav-item">Usuarios</div>
+          </div>
+        </nav>
+      </div>
+      <div class="sidebar-footer">
+        <div class="nav-item">Carlos Mendoza</div>
+        <div class="nav-item" style="font-size: 12px; color: var(--text-muted);">Cerrar Sesión</div>
+      </div>
+    </aside>
+
+    <div class="main-shell">
+      <header class="header">
+        <div class="breadcrumb">
+          <span class="muted">Vertical</span>
+          <span class="muted">/</span>
+          <span class="current">Cotizaciones &amp; Presupuestos</span>
+        </div>
+        <div class="header-actions">
+          <div class="btn btn-secondary btn-sm">Modo Oscuro</div>
+          <div class="avatar">CM</div>
+        </div>
+      </header>
+
+      <main class="content">
+        <div class="page-head">
+          <div class="page-title-group">
+            <div class="icon-box icon-box-brand">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/></svg>
+            </div>
+            <div>
+              <h1 class="page-title">Cotizaciones &amp; Presupuestos</h1>
+              <p class="page-subtitle">Propuestas comerciales actualizables para servicios y productos con conversión directa a Factura DIAN.</p>
+            </div>
+          </div>
+          <div style="display: flex; gap: 10px;">
+            <div class="btn btn-secondary">Catálogo / Tarifario (12)</div>
+            <div class="btn btn-primary">+ Nueva Cotización</div>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <span class="kpi-label">Total Cotizaciones</span>
+            <span class="kpi-value">24</span>
+            <span class="kpi-meta mono">$ 48.620.000 COP</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">En Negociación</span>
+            <span class="kpi-value" style="color: var(--status-warning-text);">8</span>
+            <span class="kpi-meta">Borradores y enviadas</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Aprobadas / Listas</span>
+            <span class="kpi-value" style="color: var(--status-success-text);">11</span>
+            <span class="kpi-meta">Listas para facturar</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Facturadas DIAN</span>
+            <span class="kpi-value" style="color: var(--status-success-text);">5</span>
+            <span class="kpi-meta">CUFE validado en Factus</span>
+          </div>
+        </div>
+
+        <div class="toolbar">
+          <div class="segmented">
+            <div class="seg-item active"><span>Todas</span><span class="seg-badge">24</span></div>
+            <div class="seg-item"><span>Borradores</span><span class="seg-badge">3</span></div>
+            <div class="seg-item"><span>Enviadas</span><span class="seg-badge">5</span></div>
+            <div class="seg-item"><span>Aprobadas</span><span class="seg-badge">11</span></div>
+            <div class="seg-item"><span>Facturadas</span><span class="seg-badge">5</span></div>
+          </div>
+          <div class="search-box">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <span>Buscar número, título o cliente...</span>
+          </div>
+        </div>
+
+        <div class="card" style="flex: 1;">
+          <div class="card-header">
+            <span class="card-title">Propuestas Recientes</span>
+            <span class="mono" style="font-size: 12px; color: var(--text-muted);">Tarifas en COP · IVA 19%</span>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>Código</th>
+                <th>Título / Cliente</th>
+                <th>Estado</th>
+                <th>Vigencia</th>
+                <th class="text-right">Total COP</th>
+                <th class="text-right">Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="mono" style="font-weight: 600;">COT-0024</td>
+                <td>
+                  <div style="font-weight: 600;">Mantenimiento Preventivo Sede Norte</div>
+                  <div style="font-size: 12px; color: var(--text-secondary);">Construcciones Modernas S.A.</div>
+                </td>
+                <td><span class="badge badge-dian">Facturada DIAN</span></td>
+                <td class="mono" style="color: var(--text-secondary);">18/12/2026</td>
+                <td class="mono text-right" style="font-weight: 600;">$ 4.522.000</td>
+                <td class="text-right"><span class="btn btn-secondary btn-sm">Ver SETT-0033</span></td>
+              </tr>
+              <tr>
+                <td class="mono" style="font-weight: 600;">COT-0023</td>
+                <td>
+                  <div style="font-weight: 600;">Suministro Eléctrico Industrial Lote B</div>
+                  <div style="font-size: 12px; color: var(--text-secondary);">Ingeniería del Valle Ltda.</div>
+                </td>
+                <td><span class="badge badge-success">Aprobada</span></td>
+                <td class="mono" style="color: var(--text-secondary);">24/12/2026</td>
+                <td class="mono text-right" style="font-weight: 600;">$ 11.900.000</td>
+                <td class="text-right"><span class="btn btn-primary btn-sm">Facturar DIAN</span></td>
+              </tr>
+              <tr>
+                <td class="mono" style="font-weight: 600;">COT-0022</td>
+                <td>
+                  <div style="font-weight: 600;">Consultoría Arquitectura Cloud &amp; Seguridad</div>
+                  <div style="font-size: 12px; color: var(--text-secondary);">Tec360 Soluciones S.A.S.</div>
+                </td>
+                <td><span class="badge badge-warning">Enviada</span></td>
+                <td class="mono" style="color: var(--text-secondary);">29/12/2026</td>
+                <td class="mono text-right" style="font-weight: 600;">$ 7.140.000</td>
+                <td class="text-right"><span class="btn btn-secondary btn-sm">Editar</span></td>
+              </tr>
+              <tr>
+                <td class="mono" style="font-weight: 600;">COT-0021</td>
+                <td>
+                  <div style="font-weight: 600;">Auditoría Contable y Cierre Fiscal 2026</div>
+                  <div style="font-size: 12px; color: var(--text-secondary);">Inversiones Cafeteras S.A.S.</div>
+                </td>
+                <td><span class="badge badge-neutral">Borrador</span></td>
+                <td class="mono" style="color: var(--text-secondary);">05/01/2027</td>
+                <td class="mono text-right" style="font-weight: 600;">$ 3.808.000</td>
+                <td class="text-right"><span class="btn btn-secondary btn-sm">Editar</span></td>
+              </tr>
+              <tr>
+                <td class="mono" style="font-weight: 600;">COT-0020</td>
+                <td>
+                  <div style="font-weight: 600;">Renovación Licencias CCTV Planta 2</div>
+                  <div style="font-size: 12px; color: var(--text-secondary);">Logística El Dorado S.A.</div>
+                </td>
+                <td><span class="badge badge-danger">Rechazada</span></td>
+                <td class="mono" style="color: var(--text-secondary);">12/12/2026</td>
+                <td class="mono text-right" style="font-weight: 600;">$ 2.380.000</td>
+                <td class="text-right"><span class="btn btn-secondary btn-sm">Ver</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </main>
+    </div>
+  </section>
+
+  <!-- =======================================================================
+       2. DESKTOP DARK 1440x900 — Cotizaciones & Presupuestos
+       ======================================================================= -->
+  <section id="board-erp-quotes-dark" class="board-desktop theme-dark">
+    <aside class="sidebar">
+      <div>
+        <div class="sidebar-header">
+          <div class="brand-lockup">
+            <svg width="118" height="26" viewBox="0 0 148 32" fill="none" aria-label="Vertical">
+              <path d="M4.5 9.95C4.5 9.28726 5.03726 8.75 5.7 8.75H9.3C9.96274 8.75 10.5 9.28726 10.5 9.95V21.25L4.5 15.25V9.95Z" fill="currentColor"/>
+              <path d="M13 13.95C13 13.2873 13.5373 12.75 14.2 12.75H17.8C18.4627 12.75 19 13.2873 19 13.95V23.75L16 26.75L13 23.75V13.95Z" fill="currentColor"/>
+              <path d="M21.5 6.45C21.5 5.78726 22.0373 5.25 22.7 5.25H26.3C26.9627 5.25 27.5 5.78726 27.5 6.45V15.25L21.5 21.25V6.45Z" fill="currentColor"/>
+              <text x="38" y="22.5" fill="currentColor" font-family="Geist, Inter, sans-serif" font-size="20" font-weight="700" letter-spacing="-0.03em">Vertical</text>
+            </svg>
+          </div>
+          <div class="tenant-row">
+            <span class="tenant-dot"></span>
+            <span>Distribuidora Los Andes S.A.S.</span>
+          </div>
+        </div>
+
+        <nav class="sidebar-nav">
+          <div class="nav-section">
+            <div class="nav-section-title">Operación</div>
+            <div class="nav-item">Dashboard Ejecutivo</div>
+            <div class="nav-item active">Cotizaciones</div>
+            <div class="nav-item">Facturas DIAN</div>
+            <div class="nav-item">Contabilidad</div>
+            <div class="nav-item">Inventario</div>
+            <div class="nav-item">Compras</div>
+            <div class="nav-item">Contactos</div>
+          </div>
+          <div class="nav-section">
+            <div class="nav-section-title">Sistema</div>
+            <div class="nav-item">Motor Predictivo IA</div>
+            <div class="nav-item">Módulos y Servicios</div>
+            <div class="nav-item">Usuarios</div>
+          </div>
+        </nav>
+      </div>
+      <div class="sidebar-footer">
+        <div class="nav-item">Carlos Mendoza</div>
+        <div class="nav-item" style="font-size: 12px; color: var(--text-muted);">Cerrar Sesión</div>
+      </div>
+    </aside>
+
+    <div class="main-shell">
+      <header class="header">
+        <div class="breadcrumb">
+          <span class="muted">Vertical</span>
+          <span class="muted">/</span>
+          <span class="current">Cotizaciones &amp; Presupuestos</span>
+        </div>
+        <div class="header-actions">
+          <div class="btn btn-secondary btn-sm">Modo Claro</div>
+          <div class="avatar">CM</div>
+        </div>
+      </header>
+
+      <main class="content">
+        <div class="page-head">
+          <div class="page-title-group">
+            <div class="icon-box icon-box-brand">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/></svg>
+            </div>
+            <div>
+              <h1 class="page-title">Cotizaciones &amp; Presupuestos</h1>
+              <p class="page-subtitle">Propuestas comerciales actualizables para servicios y productos con conversión directa a Factura DIAN.</p>
+            </div>
+          </div>
+          <div style="display: flex; gap: 10px;">
+            <div class="btn btn-secondary">Catálogo / Tarifario (12)</div>
+            <div class="btn btn-primary">+ Nueva Cotización</div>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <span class="kpi-label">Total Cotizaciones</span>
+            <span class="kpi-value">24</span>
+            <span class="kpi-meta mono">$ 48.620.000 COP</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">En Negociación</span>
+            <span class="kpi-value" style="color: var(--status-warning-text);">8</span>
+            <span class="kpi-meta">Borradores y enviadas</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Aprobadas / Listas</span>
+            <span class="kpi-value" style="color: var(--status-success-text);">11</span>
+            <span class="kpi-meta">Listas para facturar</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Facturadas DIAN</span>
+            <span class="kpi-value" style="color: var(--status-success-text);">5</span>
+            <span class="kpi-meta">CUFE validado en Factus</span>
+          </div>
+        </div>
+
+        <div class="toolbar">
+          <div class="segmented">
+            <div class="seg-item active"><span>Todas</span><span class="seg-badge">24</span></div>
+            <div class="seg-item"><span>Borradores</span><span class="seg-badge">3</span></div>
+            <div class="seg-item"><span>Enviadas</span><span class="seg-badge">5</span></div>
+            <div class="seg-item"><span>Aprobadas</span><span class="seg-badge">11</span></div>
+            <div class="seg-item"><span>Facturadas</span><span class="seg-badge">5</span></div>
+          </div>
+          <div class="search-box">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <span>Buscar número, título o cliente...</span>
+          </div>
+        </div>
+
+        <div class="card" style="flex: 1;">
+          <div class="card-header">
+            <span class="card-title">Propuestas Recientes</span>
+            <span class="mono" style="font-size: 12px; color: var(--text-muted);">Tarifas en COP · IVA 19%</span>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>Código</th>
+                <th>Título / Cliente</th>
+                <th>Estado</th>
+                <th>Vigencia</th>
+                <th class="text-right">Total COP</th>
+                <th class="text-right">Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="mono" style="font-weight: 600;">COT-0024</td>
+                <td>
+                  <div style="font-weight: 600;">Mantenimiento Preventivo Sede Norte</div>
+                  <div style="font-size: 12px; color: var(--text-secondary);">Construcciones Modernas S.A.</div>
+                </td>
+                <td><span class="badge badge-dian">Facturada DIAN</span></td>
+                <td class="mono" style="color: var(--text-secondary);">18/12/2026</td>
+                <td class="mono text-right" style="font-weight: 600;">$ 4.522.000</td>
+                <td class="text-right"><span class="btn btn-secondary btn-sm">Ver SETT-0033</span></td>
+              </tr>
+              <tr>
+                <td class="mono" style="font-weight: 600;">COT-0023</td>
+                <td>
+                  <div style="font-weight: 600;">Suministro Eléctrico Industrial Lote B</div>
+                  <div style="font-size: 12px; color: var(--text-secondary);">Ingeniería del Valle Ltda.</div>
+                </td>
+                <td><span class="badge badge-success">Aprobada</span></td>
+                <td class="mono" style="color: var(--text-secondary);">24/12/2026</td>
+                <td class="mono text-right" style="font-weight: 600;">$ 11.900.000</td>
+                <td class="text-right"><span class="btn btn-primary btn-sm">Facturar DIAN</span></td>
+              </tr>
+              <tr>
+                <td class="mono" style="font-weight: 600;">COT-0022</td>
+                <td>
+                  <div style="font-weight: 600;">Consultoría Arquitectura Cloud &amp; Seguridad</div>
+                  <div style="font-size: 12px; color: var(--text-secondary);">Tec360 Soluciones S.A.S.</div>
+                </td>
+                <td><span class="badge badge-warning">Enviada</span></td>
+                <td class="mono" style="color: var(--text-secondary);">29/12/2026</td>
+                <td class="mono text-right" style="font-weight: 600;">$ 7.140.000</td>
+                <td class="text-right"><span class="btn btn-secondary btn-sm">Editar</span></td>
+              </tr>
+              <tr>
+                <td class="mono" style="font-weight: 600;">COT-0021</td>
+                <td>
+                  <div style="font-weight: 600;">Auditoría Contable y Cierre Fiscal 2026</div>
+                  <div style="font-size: 12px; color: var(--text-secondary);">Inversiones Cafeteras S.A.S.</div>
+                </td>
+                <td><span class="badge badge-neutral">Borrador</span></td>
+                <td class="mono" style="color: var(--text-secondary);">05/01/2027</td>
+                <td class="mono text-right" style="font-weight: 600;">$ 3.808.000</td>
+                <td class="text-right"><span class="btn btn-secondary btn-sm">Editar</span></td>
+              </tr>
+              <tr>
+                <td class="mono" style="font-weight: 600;">COT-0020</td>
+                <td>
+                  <div style="font-weight: 600;">Renovación Licencias CCTV Planta 2</div>
+                  <div style="font-size: 12px; color: var(--text-secondary);">Logística El Dorado S.A.</div>
+                </td>
+                <td><span class="badge badge-danger">Rechazada</span></td>
+                <td class="mono" style="color: var(--text-secondary);">12/12/2026</td>
+                <td class="mono text-right" style="font-weight: 600;">$ 2.380.000</td>
+                <td class="text-right"><span class="btn btn-secondary btn-sm">Ver</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </main>
+    </div>
+  </section>
+
+  <!-- =======================================================================
+       3. DESKTOP DARK 1440x900 — Motor Predictivo IA (Violeta Exclusivo ML)
+       ======================================================================= -->
+  <section id="board-erp-ml-dark" class="board-desktop theme-dark">
+    <aside class="sidebar">
+      <div>
+        <div class="sidebar-header">
+          <div class="brand-lockup">
+            <svg width="118" height="26" viewBox="0 0 148 32" fill="none" aria-label="Vertical">
+              <path d="M4.5 9.95C4.5 9.28726 5.03726 8.75 5.7 8.75H9.3C9.96274 8.75 10.5 9.28726 10.5 9.95V21.25L4.5 15.25V9.95Z" fill="currentColor"/>
+              <path d="M13 13.95C13 13.2873 13.5373 12.75 14.2 12.75H17.8C18.4627 12.75 19 13.2873 19 13.95V23.75L16 26.75L13 23.75V13.95Z" fill="currentColor"/>
+              <path d="M21.5 6.45C21.5 5.78726 22.0373 5.25 22.7 5.25H26.3C26.9627 5.25 27.5 5.78726 27.5 6.45V15.25L21.5 21.25V6.45Z" fill="currentColor"/>
+              <text x="38" y="22.5" fill="currentColor" font-family="Geist, Inter, sans-serif" font-size="20" font-weight="700" letter-spacing="-0.03em">Vertical</text>
+            </svg>
+          </div>
+          <div class="tenant-row">
+            <span class="tenant-dot"></span>
+            <span>Distribuidora Los Andes S.A.S.</span>
+          </div>
+        </div>
+
+        <nav class="sidebar-nav">
+          <div class="nav-section">
+            <div class="nav-section-title">Operación</div>
+            <div class="nav-item">Dashboard Ejecutivo</div>
+            <div class="nav-item">Cotizaciones</div>
+            <div class="nav-item">Facturas DIAN</div>
+            <div class="nav-item">Contabilidad</div>
+            <div class="nav-item">Inventario</div>
+            <div class="nav-item">Compras</div>
+            <div class="nav-item">Contactos</div>
+          </div>
+          <div class="nav-section">
+            <div class="nav-section-title">Sistema</div>
+            <div class="nav-item active">Motor Predictivo IA</div>
+            <div class="nav-item">Módulos y Servicios</div>
+            <div class="nav-item">Usuarios</div>
+          </div>
+        </nav>
+      </div>
+      <div class="sidebar-footer">
+        <div class="nav-item">Carlos Mendoza</div>
+        <div class="nav-item" style="font-size: 12px; color: var(--text-muted);">Cerrar Sesión</div>
+      </div>
+    </aside>
+
+    <div class="main-shell">
+      <header class="header">
+        <div class="breadcrumb">
+          <span class="muted">Vertical</span>
+          <span class="muted">/</span>
+          <span class="current">Motor Predictivo IA</span>
+        </div>
+        <div class="header-actions">
+          <span class="badge badge-ml">Modelos activos</span>
+          <div class="avatar">CM</div>
+        </div>
+      </header>
+
+      <main class="content">
+        <div class="page-head">
+          <div class="page-title-group">
+            <div class="icon-box icon-box-ml">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3z"/></svg>
+            </div>
+            <div>
+              <h1 class="page-title">Motor Predictivo IA</h1>
+              <p class="page-subtitle">Scoring probabilístico de cierre comercial, detección temprana de churn y alertas de demanda.</p>
+            </div>
+          </div>
+          <div style="display: flex; gap: 10px;">
+            <div class="btn btn-secondary">Ejecutar Análisis Batch</div>
+            <div class="btn btn-primary">Reentrenar Modelos</div>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <span class="kpi-label">Leads Analizados</span>
+            <span class="kpi-value">142</span>
+            <span class="kpi-meta"><span class="badge badge-ml" style="font-size: 10.5px;">ML Lead Scoring</span></span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Oportunidades Calientes</span>
+            <span class="kpi-value" style="color: var(--ml-text);">18</span>
+            <span class="kpi-meta">Score &ge; 75,0% propensión</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Alertas Sin Leer</span>
+            <span class="kpi-value">6</span>
+            <span class="kpi-meta">2 churn · 4 demanda</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Precisión Validada</span>
+            <span class="kpi-value" style="color: var(--ml-text);">94,0%</span>
+            <span class="kpi-meta mono">Última ejecución · 11:20</span>
+          </div>
+        </div>
+
+        <div class="ml-grid">
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">Ranking Predictivo de Oportunidades</span>
+              <span class="badge badge-ml">XGBoost · En línea</span>
+            </div>
+            <table>
+              <thead>
+                <tr>
+                  <th>Contacto / Empresa</th>
+                  <th>Clasificación</th>
+                  <th>Propensión</th>
+                  <th class="text-right">Score</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>
+                    <div style="font-weight: 600;">Construcciones Modernas S.A.</div>
+                    <div class="mono" style="font-size: 11.5px; color: var(--text-muted);">Cotización COT-0024 abierta</div>
+                  </td>
+                  <td><span class="badge badge-ml">Alta Prioridad</span></td>
+                  <td><div class="score-track"><div class="score-fill-ml" style="width: 94%;"></div></div></td>
+                  <td class="mono text-right" style="color: var(--ml-text); font-weight: 600;">94,0%</td>
+                </tr>
+                <tr>
+                  <td>
+                    <div style="font-weight: 600;">Ingeniería del Valle Ltda.</div>
+                    <div class="mono" style="font-size: 11.5px; color: var(--text-muted);">Interacción reciente WhatsApp</div>
+                  </td>
+                  <td><span class="badge badge-ml">Alta Prioridad</span></td>
+                  <td><div class="score-track"><div class="score-fill-ml" style="width: 88%;"></div></div></td>
+                  <td class="mono text-right" style="color: var(--ml-text); font-weight: 600;">88,5%</td>
+                </tr>
+                <tr>
+                  <td>
+                    <div style="font-weight: 600;">Tec360 Soluciones S.A.S.</div>
+                    <div class="mono" style="font-size: 11.5px; color: var(--text-muted);">Propuesta revisada 3 veces</div>
+                  </td>
+                  <td><span class="badge badge-neutral">Seguimiento</span></td>
+                  <td><div class="score-track"><div class="score-fill-ml" style="width: 72%;"></div></div></td>
+                  <td class="mono text-right" style="color: var(--text-primary); font-weight: 600;">72,0%</td>
+                </tr>
+                <tr>
+                  <td>
+                    <div style="font-weight: 600;">Logística El Dorado S.A.</div>
+                    <div class="mono" style="font-size: 11.5px; color: var(--text-muted);">18 días sin respuesta</div>
+                  </td>
+                  <td><span class="badge badge-danger">Riesgo Churn</span></td>
+                  <td><div class="score-track"><div class="score-fill-ml" style="width: 31%; background: var(--status-danger-text);"></div></div></td>
+                  <td class="mono text-right" style="color: var(--status-danger-text); font-weight: 600;">31,2%</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">Alertas Inteligentes Recientes</span>
+              <span class="mono" style="font-size: 11.5px; color: var(--text-muted);">6 activas</span>
+            </div>
+            <div class="alert-row">
+              <div class="icon-box icon-box-ml" style="width: 32px; height: 32px;">IA</div>
+              <div style="flex: 1; display: flex; flex-direction: column; gap: 4px;">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                  <span style="font-size: 13px; font-weight: 600;">Oportunidad de cierre hoy</span>
+                  <span class="badge badge-ml">94,0%</span>
+                </div>
+                <p style="font-size: 12px; color: var(--text-secondary); line-height: 1.45;">Construcciones Modernas S.A. presenta alta frecuencia de lectura en su cotización.</p>
+              </div>
+            </div>
+            <div class="alert-row">
+              <div class="icon-box" style="width: 32px; height: 32px; background: var(--status-danger-bg); border-color: var(--status-danger-border); color: var(--status-danger-text);">!</div>
+              <div style="flex: 1; display: flex; flex-direction: column; gap: 4px;">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                  <span style="font-size: 13px; font-weight: 600;">Alerta de Churn temprana</span>
+                  <span class="badge badge-danger">Crítica</span>
+                </div>
+                <p style="font-size: 12px; color: var(--text-secondary); line-height: 1.45;">Logística El Dorado S.A. redujo su cadencia de compras en los últimos 30 días.</p>
+              </div>
+            </div>
+            <div class="alert-row">
+              <div class="icon-box icon-box-ml" style="width: 32px; height: 32px;">IA</div>
+              <div style="flex: 1; display: flex; flex-direction: column; gap: 4px;">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                  <span style="font-size: 13px; font-weight: 600;">Demanda proyectada +22%</span>
+                  <span class="badge badge-ml">14 días</span>
+                </div>
+                <p style="font-size: 12px; color: var(--text-secondary); line-height: 1.45;">Proyección sugiere reabastecimiento preventivo de SKU ELEC-042.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </section>
+
+  <!-- =======================================================================
+       4. MOBILE LIGHT 390x844 — Cotizaciones & Presupuestos
+       ======================================================================= -->
+  <section id="board-erp-mobile-light" class="board-mobile">
+    <header class="mob-header">
+      <div class="brand-lockup">
+        <svg width="96" height="21" viewBox="0 0 148 32" fill="none" aria-label="Vertical">
+          <path d="M4.5 9.95C4.5 9.28726 5.03726 8.75 5.7 8.75H9.3C9.96274 8.75 10.5 9.28726 10.5 9.95V21.25L4.5 15.25V9.95Z" fill="currentColor"/>
+          <path d="M13 13.95C13 13.2873 13.5373 12.75 14.2 12.75H17.8C18.4627 12.75 19 13.2873 19 13.95V23.75L16 26.75L13 23.75V13.95Z" fill="currentColor"/>
+          <path d="M21.5 6.45C21.5 5.78726 22.0373 5.25 22.7 5.25H26.3C26.9627 5.25 27.5 5.78726 27.5 6.45V15.25L21.5 21.25V6.45Z" fill="currentColor"/>
+          <text x="38" y="22.5" fill="currentColor" font-family="Geist, Inter, sans-serif" font-size="20" font-weight="700" letter-spacing="-0.03em">Vertical</text>
+        </svg>
+      </div>
+      <div class="btn btn-primary btn-sm">+ Nueva</div>
+    </header>
+
+    <main class="mob-content">
+      <div>
+        <h1 style="font-size: 20px; font-weight: 700; letter-spacing: -0.025em;">Cotizaciones</h1>
+        <p style="font-size: 12.5px; color: var(--text-secondary); margin-top: 2px;">Propuestas comerciales y conversión DIAN.</p>
+      </div>
+
+      <div class="mob-kpi-grid">
+        <div class="mob-kpi-card">
+          <span class="kpi-label">Total</span>
+          <span class="kpi-value" style="font-size: 20px;">24</span>
+        </div>
+        <div class="mob-kpi-card">
+          <span class="kpi-label">Negociación</span>
+          <span class="kpi-value" style="font-size: 20px; color: var(--status-warning-text);">8</span>
+        </div>
+        <div class="mob-kpi-card">
+          <span class="kpi-label">Aprobadas</span>
+          <span class="kpi-value" style="font-size: 20px; color: var(--status-success-text);">11</span>
+        </div>
+        <div class="mob-kpi-card">
+          <span class="kpi-label">Facturadas</span>
+          <span class="kpi-value" style="font-size: 20px; color: var(--status-success-text);">5</span>
+        </div>
+      </div>
+
+      <div class="segmented" style="width: 100%; overflow: hidden;">
+        <div class="seg-item active" style="padding: 5px 10px; font-size: 12px;"><span>Todas</span><span class="seg-badge">24</span></div>
+        <div class="seg-item" style="padding: 5px 10px; font-size: 12px;"><span>Aprobadas</span></div>
+        <div class="seg-item" style="padding: 5px 10px; font-size: 12px;"><span>DIAN</span></div>
+      </div>
+
+      <div class="card" style="flex: 1;">
+        <div class="card-header" style="padding: 12px 14px;">
+          <span class="card-title" style="font-size: 13px;">Recientes</span>
+          <span class="mono" style="font-size: 11px; color: var(--text-muted);">COP · IVA 19%</span>
+        </div>
+        <div class="mob-quote-item">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <span class="mono" style="font-size: 12px; font-weight: 600;">COT-0024</span>
+            <span class="badge badge-dian">Facturada DIAN</span>
+          </div>
+          <div style="font-size: 13px; font-weight: 600;">Mantenimiento Sede Norte</div>
+          <div style="display: flex; justify-content: space-between; font-size: 12px; color: var(--text-secondary);">
+            <span>Construcciones Modernas</span>
+            <span class="mono" style="font-weight: 600; color: var(--text-primary);">$ 4.522.000</span>
+          </div>
+        </div>
+        <div class="mob-quote-item">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <span class="mono" style="font-size: 12px; font-weight: 600;">COT-0023</span>
+            <span class="badge badge-success">Aprobada</span>
+          </div>
+          <div style="font-size: 13px; font-weight: 600;">Suministro Eléctrico Lote B</div>
+          <div style="display: flex; justify-content: space-between; font-size: 12px; color: var(--text-secondary);">
+            <span>Ingeniería del Valle</span>
+            <span class="mono" style="font-weight: 600; color: var(--text-primary);">$ 11.900.000</span>
+          </div>
+        </div>
+        <div class="mob-quote-item">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <span class="mono" style="font-size: 12px; font-weight: 600;">COT-0022</span>
+            <span class="badge badge-warning">Enviada</span>
+          </div>
+          <div style="font-size: 13px; font-weight: 600;">Consultoría Cloud &amp; Seg.</div>
+          <div style="display: flex; justify-content: space-between; font-size: 12px; color: var(--text-secondary);">
+            <span>Tec360 Soluciones</span>
+            <span class="mono" style="font-weight: 600; color: var(--text-primary);">$ 7.140.000</span>
+          </div>
+        </div>
+        <div class="mob-quote-item">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <span class="mono" style="font-size: 12px; font-weight: 600;">COT-0021</span>
+            <span class="badge badge-neutral">Borrador</span>
+          </div>
+          <div style="font-size: 13px; font-weight: 600;">Auditoría Cierre Fiscal</div>
+          <div style="display: flex; justify-content: space-between; font-size: 12px; color: var(--text-secondary);">
+            <span>Inversiones Cafeteras</span>
+            <span class="mono" style="font-weight: 600; color: var(--text-primary);">$ 3.808.000</span>
+          </div>
+        </div>
+      </div>
+    </main>
+  </section>
+
+</body>
+</html>

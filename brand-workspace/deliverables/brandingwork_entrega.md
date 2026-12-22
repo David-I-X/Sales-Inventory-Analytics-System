@@ -70,3 +70,24 @@
    - Nuevo endpoint `POST /api/v1/auth/signup-company` + campo `tenant_name` en `GET /api/v1/auth/me` (`backend/app/schemas/user.py`, `backend/app/api/auth.py`).
    - Servicio seguro de activos estáticos raíz en `serve_spa` (`backend/app/main.py`) respetando rutas SPA.
    - Pruebas unitarias (`backend/tests/test_auth.py`, `test_modules_pure.py`, `test_quotes_pure.py`): `31 passed`.
+
+
+---
+
+## Extensión de Entrega: Homologación Visual Completa del ERP Interno (`brandingwork`)
+
+1. **Tablero FigCraft-First & Auditoría Elephanfish (4 Rondas → `PASS`):**
+   - Tablero maestro: `brand-workspace/deliverables/boards/vertical-erp-modules-board.html` (`1440×900` Light/Dark, `Motor Predictivo IA` Dark y `390×844` Mobile Light).
+   - Certificación Goldfish Ronda 4 (`egm-brand-visual`): **`[PASS]`** (`0 BLOCKER`, `0 MAJOR`, `6 MINOR`) documentada en `brand-workspace/deliverables/EGM_DRIFT_REPORT.md`.
+
+2. **Sistema Global & Shell (`frontend/src/`):**
+   - `frontend/src/styles/index.css`: Aliases semánticos seguros en `@layer utilities` (`border-default`, `bg-elevated`, `text-primary`, `text-secondary`, `text-muted`).
+   - `frontend/src/styles/components.css`: Utilidades `.icon-box*`, `.spinner-brand` / `.spinner-ml`, chevrones custom para `select.input`, `.table th.text-right / td.text-right` y contraste AAA en `.segmented-item-active .segmented-item-badge` (Light `#065F46`/`#FFFFFF` `7.29:1`; Dark `#34D399`/`#09090B` `10.35:1`).
+   - `frontend/src/components/layout/Sidebar.tsx`, `Header.tsx`, `ui/ThemeToggle.tsx`, `App.tsx`: Icono lateral ML monocromo en reposo, `Cerrar Sesión` neutro en reposo, eliminación de CTA duplicado en header, toggle único de tema con icono de acción correcto y título unificado `Motor Predictivo IA`.
+
+3. **Páginas Internas Homologadas (0 clases legacy `indigo-`/`slate-`/`gray-`/`blue-`/`shadow-`/`bg-gradient-`):**
+   - `Quotes.tsx`, `Invoices.tsx`, `Accounting.tsx`, `Inventory.tsx`, `Purchases.tsx`, `Contacts.tsx`, `MlEngine.tsx`, `Users.tsx`, `Profile.tsx` (junto con `Modules.tsx`, `Dashboard.tsx` y `Login.tsx` ya conformes).
+
+4. **Verificaciones Técnicas:**
+   - **`oxlint` (`npm run lint`):** `0 errors` (`2 warnings` preexistentes en `AuthContext.tsx` y `api.ts`; reducción desde `6` warnings).
+   - **`tsc -b && vite build`:** Compilación limpia (`index-owodEA0B.js`, `index-CUixmOY1.css` — CSS reducido de `78.56 kB` a `51.52 kB`).

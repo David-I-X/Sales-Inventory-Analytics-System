@@ -17,13 +17,13 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({ collapsed = false }) =
       title={theme === 'light' ? 'Cambiar a Modo Oscuro' : 'Cambiar a Modo Claro'}
     >
       {theme === 'light' ? (
-        <IconSun size={17} className="sidebar-icon shrink-0" />
-      ) : (
         <IconMoon size={17} className="sidebar-icon shrink-0" />
+      ) : (
+        <IconSun size={17} className="sidebar-icon shrink-0" />
       )}
       {!collapsed && (
         <span className="sidebar-text">
-          {theme === 'light' ? 'Tema Claro' : 'Tema Oscuro'}
+          {theme === 'light' ? 'Modo Oscuro' : 'Modo Claro'}
         </span>
       )}
     </button>

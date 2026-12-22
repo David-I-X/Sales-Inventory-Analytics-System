@@ -60,3 +60,39 @@
 ### Veredicto Certificado Login: **`[PASS]`**
 - Identidad monocromática de marca (`BrandLogo` `"V"` 3 barras + wordmark `Vertical`) verificada con aire suficiente y cero iconos genéricos en el lockup.
 - Contraste WCAG 2.2 AA/AAA verificado en Light y Dark (`Entrar a la Plataforma`, checkbox activo, `"8 Módulos"`, placeholders, iconos de entrada y tarjeta violeta exclusiva para `ML Lead Scoring`).
+
+
+---
+
+## Auditoría Visual Vistas Internas del ERP (`1440×900` Light/Dark · `390×844` Mobile) — Rondas 1 a 4
+
+**Constitución:** `DESIGN.md`  
+**Tablero de Referencia:** `brand-workspace/deliverables/boards/vertical-erp-modules-board.html`  
+**Capturas Aprobadas (Source of Truth):**
+- `brand-workspace/deliverables/audit/board-erp-quotes-light-1440x900.png`
+- `brand-workspace/deliverables/audit/board-erp-quotes-dark-1440x900.png`
+- `brand-workspace/deliverables/audit/board-erp-ml-dark-1440x900.png`
+- `brand-workspace/deliverables/audit/board-erp-mobile-light-390x844.png`
+
+**Capturas SPA Renderizadas (9 vistas):**
+- `brand-workspace/deliverables/audit/real-erp-quotes-light-1440x900.png`
+- `brand-workspace/deliverables/audit/real-erp-quotes-dark-1440x900.png`
+- `brand-workspace/deliverables/audit/real-erp-quotes-mobile-390x844.png`
+- `brand-workspace/deliverables/audit/real-erp-invoices-light-1440x900.png`
+- `brand-workspace/deliverables/audit/real-erp-accounting-light-1440x900.png`
+- `brand-workspace/deliverables/audit/real-erp-inventory-light-1440x900.png`
+- `brand-workspace/deliverables/audit/real-erp-ml-dark-1440x900.png`
+- `brand-workspace/deliverables/audit/real-erp-profile-dark-1440x900.png`
+- `brand-workspace/deliverables/audit/real-erp-users-light-1440x900.png`
+
+| Ronda | Auditor Goldfish (`egm-brand-visual`) | Veredicto | Hallazgos / Remediación |
+| :--- | :--- | :---: | :--- |
+| Ronda 1 | `27adbdf3-ff23-42c1-a726-2433a9c0a76e` | `[FAIL]` | Se eliminó el color violeta permanente en icono lateral ML, se quitó el CTA duplicado del header, se restringió `Facturar DIAN` sólido únicamente a cotizaciones `Aprobadas`, se añadió `Ver SETT-0033` en `Facturada DIAN`, se reconstruyó `Motor Predictivo IA` (4 KPIs + ranking + alertas `.badge-ml`), se corrigieron aliases `border-default`/`bg-elevated`, barras de gasto neutras, iniciales y forma `8px` de avatares, `SKU nowrap` y chevrones custom en `<select>`. |
+| Ronda 2 | `6fb4e6b1-c811-4672-8937-81c0c3db2358` | `[FAIL]` | Se corrigió el icono del `ThemeToggle` en móvil y se removió duplicado desktop en sidebar, se formatearon fechas ISO y referencias en inglés en Contabilidad (`Factura #33`, `Compra #19`, `Nómina`, comas decimales), se filtraron alertas leídas en `Resumen IA` y se compactó la vista móvil. |
+| Ronda 3 | `4a5258d1-cdea-42f4-84a5-51783297f364` | `[FAIL]` | Se elevaron los badges numéricos de pestaña activa a contraste AAA sólido (`#065F46` sobre `#FFFFFF` `7.29:1` en Light; `#34D399` sobre `#09090B` `10.35:1` en Dark), se normalizaron porcentajes con coma (`94,0%`) en alertas ML, se enmarcó el botón `Enviar` en Cotizaciones y se ajustó la densidad móvil `390×844` con degradado lateral en pestañas (3 tarjetas completas arriba del pliegue). |
+| **Ronda 4** | **`d65deeee-2b69-4fc2-a9a7-ba11101fbb52`** | **`[PASS]`** | **0 `[BLOCKER]`, 0 `[MAJOR]`, 6 `[MINOR]`** (taxonomía menor del sidebar vs board, tinte de tile en `Inventario`/`Perfil`, botón rápido móvil, barra sub-tabs en ML, abreviación de breadcrumbs y microcopy menor). |
+
+### Veredicto Certificado ERP Completo: **`[PASS]`**
+- Identidad monocromática de marca (`BrandLogo` `"V"` 3 barras + wordmark `Vertical`) verificada en las 9 capturas.
+- Partición `85/10/5` Zinc/Esmeralda/Violeta ML verificada: cero fugas violeta/indigo/sombras pesadas fuera de `Motor Predictivo IA`.
+- Contraste WCAG 2.2 AA/AAA, tipografía `Geist` + `Geist Mono` (`tabular-nums`), alineación `text-right`, localización colombiana (`$ 4.522.000`, `DD/MM/YYYY`, coma decimal, `Nómina`, `Factura #33`) y responsive `390×844` aprobados.

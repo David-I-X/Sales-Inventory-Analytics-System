@@ -61,7 +61,7 @@ function App() {
       } />
 
       <Route path="/ml" element={
-        <AppLayout title="Motor ML">
+        <AppLayout title="Motor Predictivo IA">
           <MlEngine />
         </AppLayout>
       } />

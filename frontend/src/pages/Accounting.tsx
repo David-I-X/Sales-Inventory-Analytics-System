@@ -1,13 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { 
   IconPlus, 
-  IconTrendingUp, 
-  IconTrendingDown, 
   IconCash, 
   IconArrowUpRight, 
   IconArrowDownLeft, 
   IconAlertTriangle, 
-  IconFileSpreadsheet 
+  IconFileSpreadsheet,
+  IconReceipt2
 } from '@tabler/icons-react';
 import { api } from '../services/api';
 import type { AccountingDashboard, AccountingEntry } from '../types';
@@ -95,7 +94,7 @@ export const Accounting: React.FC = () => {
       document.body.appendChild(a);
       a.click();
       a.remove();
-    } catch (err) {
+    } catch {
       alert('Error al descargar el archivo CSV.');
     }
   };
@@ -103,6 +102,50 @@ export const Accounting: React.FC = () => {
   const formatCOP = (amount: number) => {
     return new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).format(amount);
   };
+
+  const formatDateCO = (value: string) => {
+    const isoDay = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+    if (isoDay) return `${isoDay[3]}/${isoDay[2]}/${isoDay[1]}`;
+    return new Date(value).toLocaleDateString('es-CO', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    });
+  };
+
+  const formatPeriodCO = (value: string) => {
+    const isoMonth = /^(\d{4})-(\d{2})$/.exec(value);
+    if (isoMonth) return `${isoMonth[2]}/${isoMonth[1]}`;
+    return value;
+  };
+
+  const formatRefLabel = (refType?: string | null, refId?: number | null) => {
+    if (!refType) return '-';
+    const labels: Record<string, string> = {
+      invoice: 'Factura',
+      purchase: 'Compra',
+      expense: 'Gasto',
+      quote: 'Cotización',
+    };
+    const label = labels[refType.toLowerCase()] || refType;
+    return refId ? `${label} #${refId}` : label;
+  };
+
+  const formatCategoryLabel = (cat: string) => {
+    const labels: Record<string, string> = {
+      nomina: 'Nómina',
+      arriendo: 'Arriendo',
+      proveedores: 'Proveedores',
+      servicios: 'Servicios',
+      ventas: 'Ventas',
+      transporte: 'Transporte',
+      impuestos: 'Impuestos',
+      otros: 'Otros',
+    };
+    return labels[cat.toLowerCase()] || cat;
+  };
+
+  const formatPctCO = (val: number) => `${Number(val).toFixed(1).replace('.', ',')}%`;
 
   const filteredEntries = dashboard?.recent_entries.filter(e => {
     if (typeFilter === 'all') return true;
@@ -113,20 +156,25 @@ export const Accounting: React.FC = () => {
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-primary">Contabilidad & Flujo de Caja</h1>
-          <p className="text-xs text-secondary mt-0.5">
-            Visibilidad financiera en tiempo real. Sincronización automática de facturas DIAN y compras.
-          </p>
+        <div className="flex items-center gap-3">
+          <div className="icon-box icon-box-brand">
+            <IconReceipt2 size={18} />
+          </div>
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">Contabilidad &amp; Flujo de Caja</h1>
+            <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+              Visibilidad financiera en tiempo real. Sincronización automática de facturas DIAN y compras.
+            </p>
+          </div>
         </div>
         <div className="flex items-center gap-2.5">
           <button className="btn btn-secondary flex items-center gap-1.5" onClick={handleExportCSV}>
-            <IconFileSpreadsheet size={16} className="text-emerald-600" />
-            <span>📥 Exportar para Contador (CSV)</span>
+            <IconFileSpreadsheet size={16} className="text-[var(--status-success-text)]" />
+            <span>Exportar para Contador (CSV)</span>
           </button>
           <button className="btn btn-primary flex items-center gap-1.5" onClick={() => setShowExpenseModal(true)}>
             <IconPlus size={16} />
-            <span>+ Registrar Gasto</span>
+            <span>Registrar Gasto</span>
           </button>
         </div>
       </div>
@@ -134,7 +182,7 @@ export const Accounting: React.FC = () => {
       {error && (
         <div className="alert-banner alert-banner-danger">
           <div className="flex items-center gap-2">
-            <IconAlertTriangle size={18} className="text-red-500 shrink-0" />
+            <IconAlertTriangle size={18} className="text-[var(--status-danger-text)] shrink-0" />
             <span>{error}</span>
           </div>
         </div>
@@ -143,47 +191,47 @@ export const Accounting: React.FC = () => {
       {/* Financial KPIs Banner */}
       {dashboard && (
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="stat-card" style={{ borderLeft: '4px solid var(--accent-success)' }}>
+          <div className="stat-card">
             <div className="flex items-center justify-between">
               <div>
                 <div className="stat-label">Ingresos del Mes ({dashboard.income_count} ventas)</div>
-                <div className="stat-value text-emerald-600 dark:text-emerald-400">{formatCOP(dashboard.month_income)}</div>
+                <div className="stat-value text-[var(--status-success-text)]">{formatCOP(dashboard.month_income)}</div>
               </div>
-              <div className="stat-icon-wrapper" style={{ backgroundColor: 'var(--badge-success-bg)', color: 'var(--accent-success)' }}>
-                <IconTrendingUp size={22} />
+              <div className="icon-box icon-box-brand">
+                <IconArrowDownLeft size={20} />
               </div>
             </div>
             <div className="text-[11px] text-muted">100% sincronizado con facturas DIAN</div>
           </div>
 
-          <div className="stat-card" style={{ borderLeft: '4px solid var(--accent-danger)' }}>
+          <div className="stat-card">
             <div className="flex items-center justify-between">
               <div>
                 <div className="stat-label">Gastos del Mes ({dashboard.expense_count} registros)</div>
-                <div className="stat-value text-red-600 dark:text-red-400">{formatCOP(dashboard.month_expenses)}</div>
+                <div className="stat-value text-[var(--status-danger-text)]">{formatCOP(dashboard.month_expenses)}</div>
               </div>
-              <div className="stat-icon-wrapper" style={{ backgroundColor: 'var(--badge-danger-bg)', color: 'var(--accent-danger)' }}>
-                <IconTrendingDown size={22} />
+              <div className="icon-box icon-box-danger">
+                <IconArrowUpRight size={20} />
               </div>
             </div>
             <div className="text-[11px] text-muted">Compras a proveedores + Gastos fijos</div>
           </div>
 
-          <div className="stat-card" style={{ borderLeft: `4px solid ${dashboard.is_profitable ? 'var(--accent-primary)' : 'var(--accent-warning)'}` }}>
+          <div className="stat-card">
             <div className="flex items-center justify-between">
               <div>
                 <div className="stat-label">Utilidad Neta del Mes</div>
-                <div className={`stat-value ${dashboard.is_profitable ? 'text-indigo-600 dark:text-indigo-400' : 'text-amber-600 dark:text-amber-400'}`}>
+                <div className={`stat-value ${dashboard.is_profitable ? 'text-[var(--text-primary)]' : 'text-[var(--status-warning-text)]'}`}>
                   {formatCOP(dashboard.month_net_profit)}
                 </div>
               </div>
-              <div className="stat-icon-wrapper" style={{ backgroundColor: 'var(--badge-info-bg)', color: 'var(--accent-primary)' }}>
-                <IconCash size={22} />
+              <div className={`icon-box ${dashboard.is_profitable ? '' : 'icon-box-warning'}`}>
+                <IconCash size={20} />
               </div>
             </div>
             <div>
               <span className={`badge ${dashboard.is_profitable ? 'badge-success' : 'badge-danger'}`}>
-                {dashboard.is_profitable ? '✅ Operación Rentable' : '⚠️ Operación en Déficit'}
+                {dashboard.is_profitable ? 'Operación Rentable' : 'Operación en Déficit'}
               </span>
             </div>
           </div>
@@ -197,7 +245,7 @@ export const Accounting: React.FC = () => {
           <div className="card">
             <div className="card-header flex justify-between items-center">
               <h3 className="font-bold text-sm text-primary">Flujo de Caja Diario</h3>
-              <span className="text-xs text-muted font-mono">{dashboard.current_month}</span>
+              <span className="text-xs text-muted font-mono tabular-nums">{formatPeriodCO(dashboard.current_month)}</span>
             </div>
             <div className="card-body">
               {dashboard.daily_cash_flow.length === 0 ? (
@@ -207,21 +255,21 @@ export const Accounting: React.FC = () => {
                   {dashboard.daily_cash_flow.map((flow) => {
                     const incWidth = Math.min(100, Math.round((flow.income / (flow.income + flow.expense || 1)) * 100));
                     return (
-                      <div key={flow.date} className="p-3 rounded-xl border border-default bg-elevated text-xs space-y-1.5">
+                      <div key={flow.date} className="p-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs space-y-1.5">
                         <div className="flex justify-between items-center">
-                          <span className="font-semibold text-primary">{flow.date}</span>
-                          <span className={`font-mono font-bold ${flow.net >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>
+                          <span className="font-mono tabular-nums font-semibold text-[var(--text-primary)]">{formatDateCO(flow.date)}</span>
+                          <span className={`font-mono tabular-nums font-semibold ${flow.net >= 0 ? 'text-[var(--status-success-text)]' : 'text-[var(--status-danger-text)]'}`}>
                             Neto: {formatCOP(flow.net)}
                           </span>
                         </div>
-                        <div className="flex justify-between text-[11px] text-muted">
-                          <span className="text-emerald-600 dark:text-emerald-400">Ingresos: +{formatCOP(flow.income)}</span>
-                          <span className="text-red-600 dark:text-red-400">Gastos: -{formatCOP(flow.expense)}</span>
+                        <div className="flex justify-between text-[11px] font-mono tabular-nums">
+                          <span className="text-[var(--status-success-text)]">Ingresos: +{formatCOP(flow.income)}</span>
+                          <span className="text-[var(--status-danger-text)]">Gastos: -{formatCOP(flow.expense)}</span>
                         </div>
                         {/* Visual bar */}
-                        <div className="w-full bg-gray-200 dark:bg-gray-700 h-2 rounded-full overflow-hidden flex">
-                          <div className="bg-emerald-500 h-full" style={{ width: `${incWidth}%` }}></div>
-                          <div className="bg-red-500 h-full" style={{ width: `${100 - incWidth}%` }}></div>
+                        <div className="w-full bg-[var(--bg-subtle)] h-2 rounded-full overflow-hidden flex">
+                          <div className="bg-[var(--brand-solid)] h-full" style={{ width: `${incWidth}%` }}></div>
+                          <div className="bg-[var(--accent-danger)] h-full" style={{ width: `${100 - incWidth}%` }}></div>
                         </div>
                       </div>
                     );
@@ -244,15 +292,15 @@ export const Accounting: React.FC = () => {
                   {dashboard.expenses_by_category.map((cat) => (
                     <div key={cat.category} className="space-y-1.5">
                       <div className="flex justify-between items-center text-xs">
-                        <span className="font-semibold capitalize text-primary">{cat.category}</span>
+                        <span className="font-semibold text-[var(--text-primary)]">{formatCategoryLabel(cat.category)}</span>
                         <div className="text-right">
-                          <span className="font-bold font-mono mr-2 text-primary">{formatCOP(cat.total)}</span>
-                          <span className="text-muted font-mono">({cat.percentage}%)</span>
+                          <span className="font-semibold font-mono tabular-nums mr-2 text-[var(--text-primary)]">{formatCOP(cat.total)}</span>
+                          <span className="text-[var(--text-muted)] font-mono tabular-nums">({formatPctCO(cat.percentage)})</span>
                         </div>
                       </div>
-                      <div className="w-full bg-gray-200 dark:bg-gray-700 h-2 rounded-full overflow-hidden">
+                      <div className="w-full bg-[var(--bg-subtle)] h-2 rounded-full overflow-hidden">
                         <div 
-                          className="bg-indigo-600 dark:bg-indigo-400 h-full rounded-full transition-all" 
+                          className="bg-[var(--text-secondary)] h-full rounded-full transition-all" 
                           style={{ width: `${Math.min(100, cat.percentage)}%` }}
                         ></div>
                       </div>
@@ -281,15 +329,21 @@ export const Accounting: React.FC = () => {
               className={`segmented-item ${typeFilter === 'income' ? 'segmented-item-active' : ''}`}
               onClick={() => setTypeFilter('income')}
             >
-              <IconTrendingUp size={14} className={typeFilter === 'income' ? 'text-white' : 'text-emerald-500'} />
+              <IconArrowDownLeft size={14} className={typeFilter === 'income' ? '' : 'text-[var(--status-success-text)]'} />
               <span>Ingresos</span>
+              <span className="segmented-item-badge">
+                {dashboard?.recent_entries.filter(e => e.entry_type === 'income').length || 0}
+              </span>
             </button>
             <button
               className={`segmented-item ${typeFilter === 'expense' ? 'segmented-item-active' : ''}`}
               onClick={() => setTypeFilter('expense')}
             >
-              <IconTrendingDown size={14} className={typeFilter === 'expense' ? 'text-white' : 'text-red-500'} />
+              <IconArrowUpRight size={14} className={typeFilter === 'expense' ? '' : 'text-[var(--status-danger-text)]'} />
               <span>Gastos</span>
+              <span className="segmented-item-badge">
+                {dashboard?.recent_entries.filter(e => e.entry_type === 'expense').length || 0}
+              </span>
             </button>
           </div>
         </div>
@@ -319,8 +373,12 @@ export const Accounting: React.FC = () => {
               ) : (
                 filteredEntries.map((e) => (
                   <tr key={e.id}>
-                    <td className="text-xs text-muted font-mono">
-                      {new Date(e.entry_date).toLocaleDateString('es-CO')}
+                    <td className="text-xs text-[var(--text-muted)] font-mono tabular-nums">
+                      {new Date(e.entry_date).toLocaleDateString('es-CO', {
+                        day: '2-digit',
+                        month: '2-digit',
+                        year: 'numeric',
+                      })}
                     </td>
                     <td>
                       <span className={`badge ${e.entry_type === 'income' ? 'badge-success' : 'badge-danger'}`}>
@@ -338,15 +396,15 @@ export const Accounting: React.FC = () => {
                       </span>
                     </td>
                     <td>
-                      <span className="font-semibold text-xs capitalize px-2 py-0.5 rounded bg-elevated border border-default text-primary">
-                        {e.category}
+                      <span className="badge badge-neutral">
+                        {formatCategoryLabel(e.category)}
                       </span>
                     </td>
-                    <td className="font-medium text-primary">{e.description}</td>
-                    <td className="text-xs text-muted font-mono">
-                      {e.reference_type ? `${e.reference_type} #${e.reference_id || ''}` : '-'}
+                    <td className="font-medium text-[var(--text-primary)]">{e.description}</td>
+                    <td className="text-xs text-[var(--text-muted)] font-mono tabular-nums">
+                      {formatRefLabel(e.reference_type, e.reference_id)}
                     </td>
-                    <td className={`text-right font-bold font-mono ${e.entry_type === 'income' ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>
+                    <td className={`text-right font-semibold font-mono tabular-nums ${e.entry_type === 'income' ? 'text-[var(--status-success-text)]' : 'text-[var(--status-danger-text)]'}`}>
                       {e.entry_type === 'income' ? '+' : '-'}{formatCOP(e.amount)}
                     </td>
                   </tr>

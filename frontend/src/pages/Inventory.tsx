@@ -153,9 +153,14 @@ export const Inventory: React.FC = () => {
     <div className="space-y-6">
       {/* Top Header & Actions */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-primary">Inventario & Stock</h1>
-          <p className="text-xs text-secondary mt-0.5">Control en tiempo real de catálogo, entradas, salidas y valuación de activos.</p>
+        <div className="flex items-center gap-3">
+          <div className="icon-box">
+            <IconPackages size={18} />
+          </div>
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">Inventario &amp; Stock</h1>
+            <p className="text-xs text-[var(--text-secondary)] mt-0.5">Control en tiempo real de catálogo, entradas, salidas y valuación de activos.</p>
+          </div>
         </div>
         <div className="flex items-center gap-2.5">
           <button 
@@ -179,7 +184,7 @@ export const Inventory: React.FC = () => {
       {error && (
         <div className="alert-banner alert-banner-danger">
           <div className="flex items-center gap-2">
-            <IconAlertTriangle size={18} className="text-red-500 shrink-0" />
+            <IconAlertTriangle size={18} className="text-[var(--status-danger-text)] shrink-0" />
             <span>{error}</span>
           </div>
         </div>
@@ -257,7 +262,7 @@ export const Inventory: React.FC = () => {
             <table className="table">
               <thead>
                 <tr>
-                  <th>SKU</th>
+                  <th className="whitespace-nowrap">SKU</th>
                   <th>Producto</th>
                   <th>Categoría</th>
                   <th className="text-center">Stock Actual</th>
@@ -283,15 +288,11 @@ export const Inventory: React.FC = () => {
                     const isService = (p.item_type || 'product') === 'service';
                     return (
                     <tr key={p.id}>
-                      <td className="font-mono text-xs font-semibold">{p.sku}</td>
+                      <td className="font-mono tabular-nums text-xs font-semibold whitespace-nowrap">{p.sku}</td>
                       <td>
                         <div className="flex items-center gap-2">
                           <span className="font-semibold text-primary">{p.name}</span>
-                          <span className={`text-[10px] px-1.5 py-0.5 rounded font-medium ${
-                            isService
-                              ? 'bg-purple-500/10 text-purple-500 border border-purple-500/20'
-                              : 'bg-slate-500/10 text-slate-400 border border-slate-500/20'
-                          }`}>
+                          <span className={`badge ${isService ? 'badge-neutral' : 'badge-info'}`}>
                             {isService ? 'Servicio' : 'Producto'}
                           </span>
                         </div>
@@ -321,19 +322,19 @@ export const Inventory: React.FC = () => {
                           </span>
                         )}
                       </td>
-                      <td className="text-right font-medium font-mono text-primary">{formatCOP(p.sale_price)}</td>
-                      <td className="text-right text-muted font-mono">{formatCOP(p.cost_price)}</td>
-                      <td className="text-right font-semibold font-mono text-indigo-600 dark:text-indigo-400">
+                      <td className="text-right font-medium font-mono tabular-nums text-[var(--text-primary)]">{formatCOP(p.sale_price)}</td>
+                      <td className="text-right text-[var(--text-muted)] font-mono tabular-nums">{formatCOP(p.cost_price)}</td>
+                      <td className="text-right font-semibold font-mono tabular-nums text-[var(--text-primary)]">
                         {isService ? '-' : formatCOP(p.stock_value)}
                       </td>
                       <td className="text-center">
                         {!isService ? (
                           <button
-                            className="btn btn-sm btn-secondary inline-flex items-center gap-1.5 font-medium shadow-xs hover:border-indigo-500 hover:text-indigo-600 dark:hover:text-indigo-400"
+                            className="btn btn-sm btn-secondary inline-flex items-center gap-1.5 font-medium"
                             onClick={() => openAdjustmentModal(p)}
                             title="Ajustar stock físico"
                           >
-                            <IconAdjustmentsHorizontal size={14} className="text-indigo-500" />
+                            <IconAdjustmentsHorizontal size={14} className="text-[var(--text-secondary)]" />
                             <span>Ajustar</span>
                           </button>
                         ) : (
@@ -428,8 +429,8 @@ export const Inventory: React.FC = () => {
                   <div className="stat-label">Total Productos</div>
                   <div className="stat-value">{dashboard.total_products}</div>
                 </div>
-                <div className="stat-icon-wrapper" style={{ backgroundColor: 'var(--badge-info-bg)', color: 'var(--accent-primary)' }}>
-                  <IconPackages size={22} />
+                <div className="icon-box">
+                  <IconPackages size={20} />
                 </div>
               </div>
             </div>
@@ -438,10 +439,10 @@ export const Inventory: React.FC = () => {
               <div className="flex items-center justify-between">
                 <div>
                   <div className="stat-label">Valor en Bodega</div>
-                  <div className="stat-value text-indigo-600 dark:text-indigo-400">{formatCOP(dashboard.total_inventory_value)}</div>
+                  <div className="stat-value text-[var(--status-success-text)]">{formatCOP(dashboard.total_inventory_value)}</div>
                 </div>
-                <div className="stat-icon-wrapper" style={{ backgroundColor: 'var(--badge-success-bg)', color: 'var(--accent-success)' }}>
-                  <IconCash size={22} />
+                <div className="icon-box icon-box-brand">
+                  <IconCash size={20} />
                 </div>
               </div>
             </div>
@@ -452,8 +453,8 @@ export const Inventory: React.FC = () => {
                   <div className="stat-label">Unidades Totales</div>
                   <div className="stat-value">{dashboard.total_units_in_stock}</div>
                 </div>
-                <div className="stat-icon-wrapper" style={{ backgroundColor: 'var(--badge-purple-bg)', color: 'var(--accent-purple)' }}>
-                  <IconTrendingUp size={22} />
+                <div className="icon-box">
+                  <IconTrendingUp size={20} />
                 </div>
               </div>
             </div>
@@ -462,10 +463,10 @@ export const Inventory: React.FC = () => {
               <div className="flex items-center justify-between">
                 <div>
                   <div className="stat-label">Alertas Stock Bajo</div>
-                  <div className="stat-value text-amber-600 dark:text-amber-400">{dashboard.low_stock_count}</div>
+                  <div className="stat-value text-[var(--status-warning-text)]">{dashboard.low_stock_count}</div>
                 </div>
-                <div className="stat-icon-wrapper" style={{ backgroundColor: 'var(--badge-warning-bg)', color: 'var(--accent-warning)' }}>
-                  <IconAlertTriangle size={22} />
+                <div className="icon-box icon-box-warning">
+                  <IconAlertTriangle size={20} />
                 </div>
               </div>
             </div>
@@ -473,9 +474,9 @@ export const Inventory: React.FC = () => {
 
           {/* Low Stock Alerts Table */}
           {dashboard.low_stock_items.length > 0 && (
-            <div className="card border-amber-500/30">
+            <div className="card border-[var(--status-warning-border)]">
               <div className="card-header">
-                <div className="flex items-center gap-2 text-amber-600 dark:text-amber-400 font-bold text-sm">
+                <div className="flex items-center gap-2 text-[var(--status-warning-text)] font-bold text-sm">
                   <IconAlertTriangle size={18} />
                   <span>Productos con Stock Crítico (Acción Requerida)</span>
                 </div>
@@ -484,7 +485,7 @@ export const Inventory: React.FC = () => {
                 <table className="table">
                   <thead>
                     <tr>
-                      <th>SKU</th>
+                      <th className="whitespace-nowrap">SKU</th>
                       <th>Producto</th>
                       <th className="text-center">Stock Actual</th>
                       <th className="text-center">Stock Mínimo</th>
@@ -494,13 +495,13 @@ export const Inventory: React.FC = () => {
                   <tbody>
                     {dashboard.low_stock_items.map((item) => (
                       <tr key={item.product_id}>
-                        <td className="font-mono text-xs font-semibold">{item.sku}</td>
+                        <td className="font-mono tabular-nums text-xs font-semibold whitespace-nowrap">{item.sku}</td>
                         <td className="font-semibold text-primary">{item.name}</td>
                         <td className="text-center">
                           <span className="badge badge-danger">{item.current_stock}</span>
                         </td>
-                        <td className="text-center text-muted font-mono">{item.min_stock}</td>
-                        <td className="text-center font-bold text-red-600 font-mono">
+                        <td className="text-center text-[var(--text-muted)] font-mono tabular-nums">{item.min_stock}</td>
+                        <td className="text-center font-semibold text-[var(--status-danger-text)] font-mono tabular-nums">
                           +{item.deficit} unidades
                         </td>
                       </tr>

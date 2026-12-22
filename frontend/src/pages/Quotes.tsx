@@ -1,5 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import type { FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import { quoteService } from '../services/quoteService';
 import { catalogService } from '../services/catalogService';
 import { moduleService } from '../services/moduleService';
@@ -88,11 +89,7 @@ export default function Quotes() {
   const [isConverting, setIsConverting] = useState(false);
   const [convertResult, setConvertResult] = useState<ConvertToInvoiceResponse | null>(null);
 
-  useEffect(() => {
-    fetchData();
-  }, [statusFilter]);
-
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     setIsLoading(true);
     setError('');
     try {
@@ -116,7 +113,11 @@ export default function Quotes() {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [statusFilter]);
+
+  useEffect(() => {
+    fetchData();
+  }, [fetchData]);
 
   const handleOpenCreateModal = () => {
     setEditingQuoteId(null);
@@ -396,244 +397,360 @@ export default function Quotes() {
   const getStatusBadge = (status: string) => {
     switch (status) {
       case 'draft':
-        return <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">Borrador</span>;
+        return <span className="badge badge-neutral">Borrador</span>;
       case 'sent':
-        return <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300">Enviada</span>;
+        return <span className="badge badge-warning">Enviada</span>;
       case 'approved':
-        return <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300">Aprobada</span>;
+        return <span className="badge badge-success">Aprobada</span>;
       case 'rejected':
-        return <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300">Rechazada</span>;
+        return <span className="badge badge-danger">Rechazada</span>;
       case 'invoiced':
-        return <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 font-mono">Facturada DIAN</span>;
+        return <span className="badge badge-dian">Facturada DIAN</span>;
       default:
-        return <span className="px-2.5 py-1 text-xs rounded-full bg-slate-100 text-slate-600">{status}</span>;
+        return <span className="badge badge-neutral">{status}</span>;
     }
   };
 
+  const formatCOP = (amount: number | string) =>
+    `$ ${Number(amount || 0).toLocaleString('es-CO')}`;
+
+  const formatDate = (iso: string) =>
+    new Date(iso).toLocaleDateString('es-CO', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    });
+
+  const totalQuotedAmount = quotes.reduce((sum, q) => sum + (Number(q.total) || 0), 0);
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-3 sm:space-y-5">
       {/* Encabezado */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
-            <IconFileText className="text-indigo-600 dark:text-indigo-400" size={28} />
-            Cotizaciones & Presupuestos
-          </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-            Gestión comercial para PyMEs de servicios y productos: emite propuestas, actualiza tarifas y convierte a Factura DIAN.
-          </p>
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 sm:gap-4">
+        <div className="flex items-center gap-3">
+          <div className="icon-box icon-box-brand hidden sm:inline-flex">
+            <IconFileText size={18} />
+          </div>
+          <div>
+            <h1 className="text-xl sm:text-2xl font-bold tracking-[-0.025em] text-[var(--text-primary)] leading-tight">
+              Cotizaciones &amp; Presupuestos
+            </h1>
+            <p className="text-[13px] text-[var(--text-secondary)] mt-0.5 hidden sm:block">
+              Propuestas comerciales actualizables para servicios y productos con conversión directa a Factura DIAN.
+            </p>
+            <p className="text-[12px] text-[var(--text-secondary)] mt-0.5 sm:hidden">
+              Propuestas comerciales y conversión DIAN.
+            </p>
+          </div>
         </div>
-        <div className="flex items-center gap-2.5">
+        <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto">
           <button
+            type="button"
             onClick={() => setIsCatalogModalOpen(true)}
-            className="inline-flex items-center gap-2 px-3.5 py-2.5 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-sm font-medium rounded-lg shadow-xs transition-colors"
+            className="btn btn-secondary justify-center"
             title="Gestionar Tarifario de Servicios y Productos"
           >
-            <IconPackages size={18} className="text-indigo-500" />
-            Catálogo / Tarifario ({catalogItems.length})
+            <IconPackages size={16} className="text-[var(--text-secondary)] shrink-0" />
+            <span className="hidden sm:inline">Catálogo / Tarifario ({catalogItems.length})</span>
+            <span className="sm:hidden">Tarifario ({catalogItems.length})</span>
           </button>
           <button
+            type="button"
             onClick={handleOpenCreateModal}
-            className="inline-flex items-center gap-2 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-lg shadow-sm transition-colors"
+            className="btn btn-primary justify-center"
           >
-            <IconPlus size={18} />
-            Nueva Cotización
+            <IconPlus size={16} className="shrink-0" />
+            <span className="hidden sm:inline">Nueva Cotización</span>
+            <span className="sm:hidden">Nueva</span>
           </button>
         </div>
       </div>
 
       {/* Alertas */}
       {error && (
-        <div className="p-4 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 rounded-xl flex items-center gap-3 text-red-800 dark:text-red-300 text-sm">
-          <IconAlertCircle size={20} className="shrink-0" />
-          <span>{error}</span>
+        <div className="alert-banner alert-banner-danger text-sm">
+          <div className="flex items-center gap-2.5">
+            <IconAlertCircle size={18} className="text-[var(--status-danger-text)] shrink-0" />
+            <span>{error}</span>
+          </div>
         </div>
       )}
       {successMsg && (
-        <div className="p-4 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/60 rounded-xl flex items-center gap-3 text-emerald-800 dark:text-emerald-300 text-sm">
-          <IconCheck size={20} className="shrink-0" />
-          <span>{successMsg}</span>
+        <div className="alert-banner alert-banner-success text-sm">
+          <div className="flex items-center gap-2.5">
+            <IconCheck size={18} className="text-[var(--status-success-text)] shrink-0" />
+            <span>{successMsg}</span>
+          </div>
         </div>
       )}
 
       {/* Tarjetas de Resumen */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
-          <span className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Total Cotizaciones</span>
-          <p className="text-2xl font-bold text-slate-900 dark:text-white mt-1">{quotes.length}</p>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+        <div className="stat-card !p-3 sm:!p-4 !gap-1 sm:!gap-2">
+          <span className="stat-label">Total Cotizaciones</span>
+          <span className="stat-value !text-xl sm:!text-[22px]">{quotes.length}</span>
+          <span className="hidden sm:block text-[11px] font-mono tabular-nums text-[var(--text-muted)]">
+            {formatCOP(totalQuotedAmount)} COP
+          </span>
         </div>
-        <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
-          <span className="text-xs font-medium text-blue-600 dark:text-blue-400 uppercase tracking-wider">En Negociación</span>
-          <p className="text-2xl font-bold text-blue-600 dark:text-blue-400 mt-1">
+        <div className="stat-card !p-3 sm:!p-4 !gap-1 sm:!gap-2">
+          <span className="stat-label">En Negociación</span>
+          <span className="stat-value !text-xl sm:!text-[22px] text-[var(--status-warning-text)]">
             {quotes.filter(q => q.status === 'draft' || q.status === 'sent').length}
-          </p>
+          </span>
+          <span className="hidden sm:block text-[11px] text-[var(--text-muted)]">Borradores y enviadas</span>
         </div>
-        <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
-          <span className="text-xs font-medium text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">Aprobadas / Listas</span>
-          <p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">
+        <div className="stat-card !p-3 sm:!p-4 !gap-1 sm:!gap-2">
+          <span className="stat-label">Aprobadas / Listas</span>
+          <span className="stat-value !text-xl sm:!text-[22px] text-[var(--status-success-text)]">
             {quotes.filter(q => q.status === 'approved').length}
-          </p>
+          </span>
+          <span className="hidden sm:block text-[11px] text-[var(--text-muted)]">Listas para facturar</span>
         </div>
-        <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
-          <span className="text-xs font-medium text-purple-600 dark:text-purple-400 uppercase tracking-wider">Facturadas DIAN</span>
-          <p className="text-2xl font-bold text-purple-600 dark:text-purple-400 mt-1">
+        <div className="stat-card !p-3 sm:!p-4 !gap-1 sm:!gap-2">
+          <span className="stat-label">Facturadas DIAN</span>
+          <span className="stat-value !text-xl sm:!text-[22px] text-[var(--status-success-text)]">
             {quotes.filter(q => q.status === 'invoiced').length}
-          </p>
+          </span>
+          <span className="hidden sm:block text-[11px] text-[var(--text-muted)]">CUFE validado en Factus</span>
         </div>
       </div>
 
       {/* Barra de Filtros y Búsqueda */}
-      <div className="flex flex-col md:flex-row gap-4 justify-between items-stretch md:items-center">
-        <div className="flex gap-1 overflow-x-auto pb-1 border-b border-slate-200 dark:border-slate-800 sm:border-none">
-          {[
-            { id: 'all', label: 'Todas' },
-            { id: 'draft', label: 'Borradores' },
-            { id: 'sent', label: 'Enviadas' },
-            { id: 'approved', label: 'Aprobadas' },
-            { id: 'invoiced', label: 'Facturadas' },
-            { id: 'rejected', label: 'Rechazadas' }
-          ].map(tab => (
-            <button
-              key={tab.id}
-              onClick={() => setStatusFilter(tab.id)}
-              className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
-                statusFilter === tab.id
-                  ? 'bg-indigo-600 text-white'
-                  : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+      <div className="flex flex-col md:flex-row gap-2.5 sm:gap-3 justify-between items-stretch md:items-center">
+        <div className="relative w-full md:w-auto">
+          <div className="segmented-control flex-nowrap overflow-x-auto w-full md:w-auto pr-6 md:pr-1" role="tablist" aria-label="Filtrar cotizaciones por estado">
+            {[
+              { id: 'all', label: 'Todas', count: quotes.length },
+              { id: 'draft', label: 'Borradores', count: quotes.filter(q => q.status === 'draft').length },
+              { id: 'sent', label: 'Enviadas', count: quotes.filter(q => q.status === 'sent').length },
+              { id: 'approved', label: 'Aprobadas', count: quotes.filter(q => q.status === 'approved').length },
+              { id: 'invoiced', label: 'Facturadas', count: quotes.filter(q => q.status === 'invoiced').length },
+              { id: 'rejected', label: 'Rechazadas', count: quotes.filter(q => q.status === 'rejected').length }
+            ].map(tab => (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={statusFilter === tab.id}
+                onClick={() => setStatusFilter(tab.id)}
+                className={`segmented-item ${statusFilter === tab.id ? 'segmented-item-active' : ''}`}
+              >
+                <span>{tab.label}</span>
+                <span className="segmented-item-badge">{tab.count}</span>
+              </button>
+            ))}
+          </div>
+          <div
+            aria-hidden="true"
+            className="md:hidden pointer-events-none absolute inset-y-0 right-0 w-7 rounded-r-xl"
+            style={{ background: 'linear-gradient(to left, var(--bg-surface), transparent)' }}
+          />
         </div>
 
         <div className="relative w-full md:w-72">
-          <IconSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
+          <IconSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-secondary)] pointer-events-none" size={16} />
           <input
             type="text"
-            placeholder="Buscar por número, título o cliente..."
+            placeholder="Buscar número, título o cliente..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-4 py-1.5 text-sm rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
+            className="input input-with-icon h-9 text-sm"
           />
         </div>
       </div>
 
-      {/* Tabla de Cotizaciones */}
-      <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden bg-white dark:bg-slate-900 shadow-xs">
+      {/* Tabla / Lista de Cotizaciones */}
+      <div className="card">
+        <div className="card-header">
+          <span className="text-sm font-semibold text-[var(--text-primary)]">Propuestas Recientes</span>
+          <span className="font-mono tabular-nums text-xs text-[var(--text-muted)]">Tarifas en COP · IVA 19%</span>
+        </div>
+
         {isLoading ? (
-          <div className="p-8 text-center text-slate-500 dark:text-slate-400">
-            <div className="inline-block animate-spin rounded-full h-8 w-8 border-4 border-indigo-600 border-t-transparent mb-2"></div>
-            <p>Cargando cotizaciones...</p>
+          <div className="py-12 text-center text-[var(--text-secondary)] flex flex-col items-center justify-center gap-3">
+            <div className="animate-spin w-8 h-8 border-2 spinner-brand rounded-full" />
+            <p className="text-sm">Cargando cotizaciones...</p>
           </div>
         ) : filteredQuotes.length === 0 ? (
-          <div className="p-12 text-center">
-            <IconFileText size={48} className="mx-auto text-slate-400 mb-3" />
-            <h3 className="text-base font-semibold text-slate-900 dark:text-white">No hay cotizaciones registradas</h3>
-            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-sm mx-auto">
+          <div className="p-12 text-center flex flex-col items-center">
+            <IconFileText size={40} className="text-[var(--text-muted)] mb-3 opacity-70" />
+            <h3 className="text-base font-semibold text-[var(--text-primary)]">No hay cotizaciones registradas</h3>
+            <p className="text-sm text-[var(--text-secondary)] mt-1 max-w-sm">
               Crea tu primera cotización formal para presentar propuestas de servicios o productos a tus clientes.
             </p>
             <button
+              type="button"
               onClick={handleOpenCreateModal}
-              className="mt-4 inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white text-sm font-medium rounded-lg hover:bg-indigo-700 transition-colors"
+              className="btn btn-primary mt-4"
             >
               <IconPlus size={16} />
-              Crear Cotización
+              <span>Crear Cotización</span>
             </button>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 text-xs font-semibold uppercase tracking-wider border-b border-slate-200 dark:border-slate-800">
-                <tr>
-                  <th className="px-4 py-3">Número</th>
-                  <th className="px-4 py-3">Propuesta / Cliente</th>
-                  <th className="px-4 py-3">Vigencia</th>
-                  <th className="px-4 py-3 text-right">Total</th>
-                  <th className="px-4 py-3 text-center">Estado</th>
-                  <th className="px-4 py-3 text-right">Acciones</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {filteredQuotes.map((q) => (
-                  <tr key={q.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/40 transition-colors">
-                    <td className="px-4 py-3.5 font-mono font-semibold text-indigo-600 dark:text-indigo-400">
+          <>
+            {/* Vista Móvil (Tarjetas sin desbordamiento) */}
+            <div className="md:hidden divide-y divide-[var(--border-subtle)]">
+              {filteredQuotes.map((q) => (
+                <div key={q.id} className="px-3.5 py-2.5 space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono tabular-nums text-xs font-semibold text-[var(--text-primary)]">
                       {q.quote_number}
-                    </td>
-                    <td className="px-4 py-3.5">
-                      <div className="font-medium text-slate-900 dark:text-white">{q.title}</div>
-                      <div className="text-xs text-slate-500 dark:text-slate-400">
-                        {q.contact_name ? `Cliente: ${q.contact_name}` : 'Cliente no asignado'}
-                        {q.invoice_number && (
-                          <span className="ml-2 text-purple-600 dark:text-purple-400 font-mono font-semibold">
-                            (Factura: {q.invoice_number})
-                          </span>
-                        )}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3.5 text-xs text-slate-500 dark:text-slate-400">
-                      <div className="flex items-center gap-1">
-                        <IconCalendar size={14} />
-                        {new Date(q.valid_until).toLocaleDateString()}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3.5 text-right font-semibold text-slate-900 dark:text-white">
-                      ${Number(q.total).toLocaleString('es-CO')}
-                    </td>
-                    <td className="px-4 py-3.5 text-center">
-                      {getStatusBadge(q.status)}
-                    </td>
-                    <td className="px-4 py-3.5 text-right">
-                      <div className="flex items-center justify-end gap-1.5">
-                        {/* Botón Editar / Actualizar */}
-                        {q.status !== 'invoiced' && (
-                          <button
-                            onClick={() => handleOpenEditModal(q)}
-                            className="p-1.5 text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-md transition-colors"
-                            title="Actualizar / Modificar Cotización"
-                          >
-                            <IconEdit size={16} />
-                          </button>
-                        )}
+                    </span>
+                    {getStatusBadge(q.status)}
+                  </div>
+                  <div className="text-sm font-semibold text-[var(--text-primary)]">{q.title}</div>
+                  <div className="flex items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
+                    <span className="truncate">{q.contact_name || 'Cliente no asignado'}</span>
+                    <span className="font-mono tabular-nums font-semibold text-[var(--text-primary)] shrink-0">
+                      {formatCOP(q.total)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 pt-1">
+                    <span className="inline-flex items-center gap-1 font-mono tabular-nums text-[11px] text-[var(--text-muted)]">
+                      <IconCalendar size={12} />
+                      {formatDate(q.valid_until)}
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      {q.status === 'invoiced' && q.invoice_number ? (
+                        <Link to="/invoices" className="btn btn-secondary btn-sm">
+                          Ver {q.invoice_number}
+                        </Link>
+                      ) : (
+                        <>
+                          {q.status !== 'rejected' && (
+                            <button
+                              type="button"
+                              onClick={() => handleOpenEditModal(q)}
+                              className="btn btn-secondary btn-sm"
+                            >
+                              Editar
+                            </button>
+                          )}
+                          {q.status === 'approved' && hasModule('dian_invoicing') && (
+                            <button
+                              type="button"
+                              onClick={() => handleStartConvert(q)}
+                              className="btn btn-primary btn-sm"
+                            >
+                              Facturar
+                            </button>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
 
-                        {/* Botones de Cambio Rápido de Estado */}
-                        {q.status === 'draft' && (
-                          <button
-                            onClick={() => handleQuickStatus(q.id, 'sent')}
-                            className="p-1.5 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/40 rounded-md transition-colors"
-                            title="Marcar como Enviada"
-                          >
-                            <IconSend size={16} />
-                          </button>
-                        )}
-                        {(q.status === 'draft' || q.status === 'sent') && (
-                          <button
-                            onClick={() => handleQuickStatus(q.id, 'approved')}
-                            className="p-1.5 text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 rounded-md transition-colors"
-                            title="Marcar como Aprobada"
-                          >
-                            <IconCheck size={16} />
-                          </button>
-                        )}
-
-                        {/* Botón Convertir a Factura DIAN */}
-                        {q.status !== 'invoiced' && hasModule('dian_invoicing') && (
-                          <button
-                            onClick={() => handleStartConvert(q)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-md bg-purple-600 hover:bg-purple-700 text-white shadow-xs transition-colors"
-                            title="Convertir a Factura DIAN"
-                          >
-                            <IconFileInvoice size={14} />
-                            Facturar DIAN
-                          </button>
-                        )}
-                      </div>
-                    </td>
+            {/* Vista Desktop (Tabla) */}
+            <div className="hidden md:block table-container">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Código</th>
+                    <th>Título / Cliente</th>
+                    <th>Estado</th>
+                    <th>Vigencia</th>
+                    <th className="text-right">Total COP</th>
+                    <th className="text-right">Acciones</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {filteredQuotes.map((q) => (
+                    <tr key={q.id}>
+                      <td className="font-mono tabular-nums font-semibold text-[var(--text-primary)]">
+                        {q.quote_number}
+                      </td>
+                      <td>
+                        <div className="font-semibold text-[var(--text-primary)]">{q.title}</div>
+                        <div className="text-xs text-[var(--text-secondary)] mt-0.5">
+                          {q.contact_name ? q.contact_name : 'Cliente no asignado'}
+                        </div>
+                      </td>
+                      <td>{getStatusBadge(q.status)}</td>
+                      <td className="font-mono tabular-nums text-xs text-[var(--text-secondary)] whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1.5">
+                          <IconCalendar size={14} className="text-[var(--text-muted)]" />
+                          <span>{formatDate(q.valid_until)}</span>
+                        </div>
+                      </td>
+                      <td className="text-right font-mono tabular-nums font-semibold text-[var(--text-primary)] whitespace-nowrap">
+                        {formatCOP(q.total)}
+                      </td>
+                      <td className="text-right whitespace-nowrap">
+                        <div className="flex items-center justify-end gap-1.5">
+                          {q.status === 'invoiced' && q.invoice_number ? (
+                            <Link to="/invoices" className="btn btn-secondary btn-sm">
+                              Ver {q.invoice_number}
+                            </Link>
+                          ) : q.status === 'rejected' ? (
+                            <button
+                              type="button"
+                              onClick={() => handleOpenEditModal(q)}
+                              className="btn btn-secondary btn-sm"
+                              title="Ver / Revisar Cotización"
+                            >
+                              Ver
+                            </button>
+                          ) : (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => handleOpenEditModal(q)}
+                                className="btn btn-secondary btn-sm"
+                                title="Actualizar / Modificar Cotización"
+                              >
+                                <IconEdit size={14} />
+                                <span>Editar</span>
+                              </button>
+
+                              {q.status === 'draft' && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleQuickStatus(q.id, 'sent')}
+                                  className="btn btn-secondary btn-sm"
+                                  title="Marcar como Enviada"
+                                  aria-label="Marcar como Enviada"
+                                >
+                                  <IconSend size={14} />
+                                </button>
+                              )}
+                              {(q.status === 'draft' || q.status === 'sent') && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleQuickStatus(q.id, 'approved')}
+                                  className="btn btn-success btn-sm"
+                                  title="Marcar como Aprobada"
+                                  aria-label="Marcar como Aprobada"
+                                >
+                                  <IconCheck size={14} />
+                                </button>
+                              )}
+
+                              {q.status === 'approved' && hasModule('dian_invoicing') && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleStartConvert(q)}
+                                  className="btn btn-primary btn-sm"
+                                  title="Convertir a Factura DIAN"
+                                >
+                                  <IconFileInvoice size={14} />
+                                  <span>Facturar DIAN</span>
+                                </button>
+                              )}
+                            </>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </div>
 
@@ -641,306 +758,303 @@ export default function Quotes() {
       {/* MODAL CREAR / ACTUALIZAR COTIZACIÓN                     */}
       {/* ======================================================== */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-3xl w-full p-6 shadow-xl border border-slate-200 dark:border-slate-800 my-8">
-            <div className="flex justify-between items-center pb-4 border-b border-slate-100 dark:border-slate-800">
-              <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <IconFileText className="text-indigo-600" size={22} />
-                {editingQuoteId ? 'Actualizar Cotización' : 'Nueva Cotización de Negocio'}
-              </h2>
+        <div className="modal-overlay">
+          <div className="modal max-w-3xl">
+            <div className="modal-header">
+              <div className="flex items-center gap-2.5">
+                <div className="icon-box icon-box-sm icon-box-brand">
+                  <IconFileText size={16} />
+                </div>
+                <h2 className="text-base font-bold text-[var(--text-primary)]">
+                  {editingQuoteId ? 'Actualizar Cotización' : 'Nueva Cotización de Negocio'}
+                </h2>
+              </div>
               <button
+                type="button"
                 onClick={() => setIsModalOpen(false)}
-                className="p-1 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                className="btn btn-ghost btn-sm"
+                aria-label="Cerrar modal"
               >
-                <IconX size={20} />
+                <IconX size={18} />
               </button>
             </div>
 
-            <form onSubmit={handleSaveQuote} className="mt-4 space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                    Título de la Propuesta *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={title}
-                    onChange={(e) => setTitle(e.target.value)}
-                    placeholder="Ej: Instalación Cámaras de Seguridad IP"
-                    className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                    Cliente / Contacto Asignado
-                  </label>
-                  <select
-                    value={contactId}
-                    onChange={(e) => setContactId(e.target.value ? Number(e.target.value) : '')}
-                    className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
-                  >
-                    <option value="">-- Seleccionar Contacto --</option>
-                    {contacts.map(c => (
-                      <option key={c.id} value={c.id}>
-                        {c.name} {c.phone ? `(${c.phone})` : ''}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              {/* Lista dinámica de ítems */}
-              <div>
-                <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2 mb-2">
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
-                    Líneas de Servicios / Productos
-                  </label>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <div className="inline-flex items-center gap-1.5 bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/60 rounded-lg px-2 py-1">
-                      <IconBolt size={14} className="text-indigo-500 shrink-0" />
-                      <select
-                        value=""
-                        onChange={(e) => {
-                          if (e.target.value) handleInsertCatalogItem(e.target.value);
-                        }}
-                        className="text-xs bg-transparent text-indigo-700 dark:text-indigo-300 font-medium focus:outline-hidden max-w-[230px]"
-                      >
-                        <option value="">⚡ Agregar desde Catálogo / Tarifario...</option>
-                        {catalogItems.some(c => (c.item_type || 'product') === 'service') && (
-                          <optgroup label="Servicios">
-                            {catalogItems
-                              .filter(c => (c.item_type || 'product') === 'service')
-                              .map(c => (
-                                <option key={c.id} value={c.id}>
-                                  {c.name} — ${Number(c.sale_price).toLocaleString('es-CO')}
-                                </option>
-                              ))}
-                          </optgroup>
-                        )}
-                        {catalogItems.some(c => (c.item_type || 'product') !== 'service') && (
-                          <optgroup label="Productos">
-                            {catalogItems
-                              .filter(c => (c.item_type || 'product') !== 'service')
-                              .map(c => (
-                                <option key={c.id} value={c.id}>
-                                  [{c.sku}] {c.name} — ${Number(c.sale_price).toLocaleString('es-CO')}
-                                </option>
-                              ))}
-                          </optgroup>
-                        )}
-                      </select>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={handleAddItem}
-                      className="text-xs text-indigo-600 dark:text-indigo-400 font-semibold hover:underline inline-flex items-center gap-1"
-                    >
-                      <IconPlus size={14} /> Línea Manual
-                    </button>
+            <form onSubmit={handleSaveQuote} className="flex flex-col min-h-0 flex-1">
+              <div className="modal-body space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="input-group !mb-0">
+                    <label className="input-label">Título de la Propuesta *</label>
+                    <input
+                      type="text"
+                      required
+                      value={title}
+                      onChange={(e) => setTitle(e.target.value)}
+                      placeholder="Ej: Instalación Cámaras de Seguridad IP"
+                      className="input"
+                    />
                   </div>
-                </div>
 
-                <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
-                  {formItems.map((item, idx) => (
-                    <div key={idx} className="flex flex-col gap-2 p-3 rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700">
-                      <div className="flex flex-col sm:flex-row gap-2 items-start sm:items-center">
-                        <div className="w-full sm:w-28 shrink-0">
-                          <select
-                            value={item.item_type}
-                            onChange={(e) => handleItemChange(idx, 'item_type', e.target.value)}
-                            className="w-full px-2 py-1.5 text-xs rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
-                          >
-                            <option value="service">Servicio</option>
-                            <option value="product">Producto</option>
-                          </select>
-                        </div>
-
-                        <div className="w-full sm:flex-1">
-                          <input
-                            type="text"
-                            required
-                            placeholder="Descripción del servicio o producto..."
-                            value={item.description}
-                            onChange={(e) => handleItemChange(idx, 'description', e.target.value)}
-                            className="w-full px-2.5 py-1.5 text-xs rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
-                          />
-                        </div>
-
-                        <div className="flex gap-2 w-full sm:w-auto items-center">
-                          <div className="w-20">
-                            <input
-                              type="number"
-                              min="1"
-                              step="1"
-                              placeholder="Cant."
-                              value={item.quantity}
-                              onChange={(e) => handleItemChange(idx, 'quantity', Number(e.target.value))}
-                              className="w-full px-2 py-1.5 text-xs rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-right"
-                            />
-                          </div>
-
-                          <div className="w-32">
-                            <input
-                              type="number"
-                              min="0"
-                              step="1000"
-                              placeholder="Precio Unit."
-                              value={item.unit_price}
-                              onChange={(e) => handleItemChange(idx, 'unit_price', Number(e.target.value))}
-                              className="w-full px-2 py-1.5 text-xs rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-right"
-                            />
-                          </div>
-
-                          <button
-                            type="button"
-                            onClick={() => handleSaveLineToCatalog(item)}
-                            className="p-1.5 text-slate-400 hover:text-indigo-500 transition-colors"
-                            title="Guardar esta línea en el Catálogo / Tarifario"
-                          >
-                            <IconBookmarkPlus size={16} />
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveItem(idx)}
-                            disabled={formItems.length === 1}
-                            className="p-1.5 text-slate-400 hover:text-red-500 disabled:opacity-30 transition-colors"
-                            title="Eliminar línea"
-                          >
-                            <IconTrash size={16} />
-                          </button>
-                        </div>
-                      </div>
-
-                      {catalogItems.length > 0 && (
-                        <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
-                          <select
-                            value=""
-                            onChange={(e) => {
-                              if (e.target.value) handleApplyCatalogToRow(idx, e.target.value);
-                            }}
-                            className="px-2 py-1 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 text-[11px] max-w-xs"
-                          >
-                            <option value="">Rellenar esta fila con ítem del catálogo...</option>
-                            {catalogItems.map(c => (
-                              <option key={c.id} value={c.id}>
-                                {c.item_type === 'service' ? '[SRV]' : '[PRD]'} {c.name} (${Number(c.sale_price).toLocaleString('es-CO')})
-                              </option>
-                            ))}
-                          </select>
-                          {item.sku && (
-                            <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-slate-700/60">
-                              SKU: {item.sku}
-                            </span>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Ajustes económicos y vigencia */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
-                <div>
-                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-                    Tasa de IVA
-                  </label>
-                  <select
-                    value={taxRate}
-                    onChange={(e) => setTaxRate(Number(e.target.value))}
-                    className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
-                  >
-                    <option value={0.19}>19% (General)</option>
-                    <option value={0.05}>5% (Especial)</option>
-                    <option value={0.00}>0% (Exento / Sin IVA)</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-                    Descuento Global ($ COP)
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="1000"
-                    value={globalDiscount}
-                    onChange={(e) => setGlobalDiscount(Number(e.target.value))}
-                    className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-right"
-                  />
-                </div>
-
-                {!editingQuoteId && (
-                  <div>
-                    <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-                      Vigencia de la Oferta
-                    </label>
+                  <div className="input-group !mb-0">
+                    <label className="input-label">Cliente / Contacto Asignado</label>
                     <select
-                      value={validUntilDays}
-                      onChange={(e) => setValidUntilDays(Number(e.target.value))}
-                      className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                      value={contactId}
+                      onChange={(e) => setContactId(e.target.value ? Number(e.target.value) : '')}
+                      className="input"
                     >
-                      <option value={7}>7 días</option>
-                      <option value={15}>15 días (Estándar)</option>
-                      <option value={30}>30 días (1 mes)</option>
-                      <option value={60}>60 días</option>
+                      <option value="">-- Seleccionar Contacto --</option>
+                      {contacts.map(c => (
+                        <option key={c.id} value={c.id}>
+                          {c.name} {c.phone ? `(${c.phone})` : ''}
+                        </option>
+                      ))}
                     </select>
                   </div>
-                )}
-              </div>
-
-              {/* Términos y Notas */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-                    Condiciones Comerciales
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={terms}
-                    onChange={(e) => setTerms(e.target.value)}
-                    className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
-                  />
                 </div>
+
+                {/* Lista dinámica de ítems */}
                 <div>
-                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-                    Notas Internas / Para el Cliente
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
-                    placeholder="Observaciones de negociación..."
-                    className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
-                  />
+                  <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2 mb-2">
+                    <label className="input-label uppercase tracking-wider">
+                      Líneas de Servicios / Productos
+                    </label>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <div className="inline-flex items-center gap-1.5 bg-[var(--brand-subtle)] border border-[var(--brand-border)] rounded-lg px-2.5 py-1.5">
+                        <IconBolt size={14} className="text-[var(--status-success-text)] shrink-0" />
+                        <select
+                          value=""
+                          onChange={(e) => {
+                            if (e.target.value) handleInsertCatalogItem(e.target.value);
+                          }}
+                          className="text-xs bg-transparent text-[var(--status-success-text)] font-medium focus:outline-hidden max-w-[230px]"
+                        >
+                          <option value="" className="text-[var(--text-primary)] bg-[var(--bg-canvas)]">
+                            Agregar desde Catálogo / Tarifario...
+                          </option>
+                          {catalogItems.some(c => (c.item_type || 'product') === 'service') && (
+                            <optgroup label="Servicios" className="text-[var(--text-primary)] bg-[var(--bg-canvas)]">
+                              {catalogItems
+                                .filter(c => (c.item_type || 'product') === 'service')
+                                .map(c => (
+                                  <option key={c.id} value={c.id}>
+                                    {c.name} — ${Number(c.sale_price).toLocaleString('es-CO')}
+                                  </option>
+                                ))}
+                            </optgroup>
+                          )}
+                          {catalogItems.some(c => (c.item_type || 'product') !== 'service') && (
+                            <optgroup label="Productos" className="text-[var(--text-primary)] bg-[var(--bg-canvas)]">
+                              {catalogItems
+                                .filter(c => (c.item_type || 'product') !== 'service')
+                                .map(c => (
+                                  <option key={c.id} value={c.id}>
+                                    [{c.sku}] {c.name} — ${Number(c.sale_price).toLocaleString('es-CO')}
+                                  </option>
+                                ))}
+                            </optgroup>
+                          )}
+                        </select>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleAddItem}
+                        className="btn-link"
+                      >
+                        <IconPlus size={14} />
+                        <span>Línea Manual</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+                    {formItems.map((item, idx) => (
+                      <div key={idx} className="flex flex-col gap-2 p-3 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
+                        <div className="flex flex-col sm:flex-row gap-2 items-start sm:items-center">
+                          <div className="w-full sm:w-28 shrink-0">
+                            <select
+                              value={item.item_type}
+                              onChange={(e) => handleItemChange(idx, 'item_type', e.target.value)}
+                              className="input h-8 text-xs"
+                            >
+                              <option value="service">Servicio</option>
+                              <option value="product">Producto</option>
+                            </select>
+                          </div>
+
+                          <div className="w-full sm:flex-1">
+                            <input
+                              type="text"
+                              required
+                              placeholder="Descripción del servicio o producto..."
+                              value={item.description}
+                              onChange={(e) => handleItemChange(idx, 'description', e.target.value)}
+                              className="input h-8 text-xs"
+                            />
+                          </div>
+
+                          <div className="flex gap-2 w-full sm:w-auto items-center">
+                            <div className="w-20">
+                              <input
+                                type="number"
+                                min="1"
+                                step="1"
+                                placeholder="Cant."
+                                value={item.quantity}
+                                onChange={(e) => handleItemChange(idx, 'quantity', Number(e.target.value))}
+                                className="input h-8 text-xs font-mono tabular-nums text-right"
+                              />
+                            </div>
+
+                            <div className="w-32">
+                              <input
+                                type="number"
+                                min="0"
+                                step="1000"
+                                placeholder="Precio Unit."
+                                value={item.unit_price}
+                                onChange={(e) => handleItemChange(idx, 'unit_price', Number(e.target.value))}
+                                className="input h-8 text-xs font-mono tabular-nums text-right"
+                              />
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={() => handleSaveLineToCatalog(item)}
+                              className="btn btn-ghost btn-sm px-1.5"
+                              title="Guardar esta línea en el Catálogo / Tarifario"
+                            >
+                              <IconBookmarkPlus size={15} />
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveItem(idx)}
+                              disabled={formItems.length === 1}
+                              className="btn btn-danger btn-sm px-1.5"
+                              title="Eliminar línea"
+                            >
+                              <IconTrash size={15} />
+                            </button>
+                          </div>
+                        </div>
+
+                        {catalogItems.length > 0 && (
+                          <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--text-secondary)]">
+                            <select
+                              value=""
+                              onChange={(e) => {
+                                if (e.target.value) handleApplyCatalogToRow(idx, e.target.value);
+                              }}
+                              className="px-2 py-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] text-[11px] max-w-xs"
+                            >
+                              <option value="">Rellenar esta fila con ítem del catálogo...</option>
+                              {catalogItems.map(c => (
+                                <option key={c.id} value={c.id}>
+                                  {c.item_type === 'service' ? '[SRV]' : '[PRD]'} {c.name} (${Number(c.sale_price).toLocaleString('es-CO')})
+                                </option>
+                              ))}
+                            </select>
+                            {item.sku && (
+                              <span className="badge badge-neutral font-mono tabular-nums text-[10px]">
+                                SKU: {item.sku}
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Ajustes económicos y vigencia */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 border-t border-[var(--border-subtle)]">
+                  <div className="input-group !mb-0">
+                    <label className="input-label">Tasa de IVA</label>
+                    <select
+                      value={taxRate}
+                      onChange={(e) => setTaxRate(Number(e.target.value))}
+                      className="input h-9 text-xs"
+                    >
+                      <option value={0.19}>19% (General)</option>
+                      <option value={0.05}>5% (Especial)</option>
+                      <option value={0.00}>0% (Exento / Sin IVA)</option>
+                    </select>
+                  </div>
+
+                  <div className="input-group !mb-0">
+                    <label className="input-label">Descuento Global ($ COP)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="1000"
+                      value={globalDiscount}
+                      onChange={(e) => setGlobalDiscount(Number(e.target.value))}
+                      className="input h-9 text-xs font-mono tabular-nums text-right"
+                    />
+                  </div>
+
+                  {!editingQuoteId && (
+                    <div className="input-group !mb-0">
+                      <label className="input-label">Vigencia de la Oferta</label>
+                      <select
+                        value={validUntilDays}
+                        onChange={(e) => setValidUntilDays(Number(e.target.value))}
+                        className="input h-9 text-xs"
+                      >
+                        <option value={7}>7 días</option>
+                        <option value={15}>15 días (Estándar)</option>
+                        <option value={30}>30 días (1 mes)</option>
+                        <option value={60}>60 días</option>
+                      </select>
+                    </div>
+                  )}
+                </div>
+
+                {/* Términos y Notas */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="input-group !mb-0">
+                    <label className="input-label">Condiciones Comerciales</label>
+                    <textarea
+                      rows={2}
+                      value={terms}
+                      onChange={(e) => setTerms(e.target.value)}
+                      className="input !h-auto text-xs"
+                    />
+                  </div>
+                  <div className="input-group !mb-0">
+                    <label className="input-label">Notas Internas / Para el Cliente</label>
+                    <textarea
+                      rows={2}
+                      value={notes}
+                      onChange={(e) => setNotes(e.target.value)}
+                      placeholder="Observaciones de negociación..."
+                      className="input !h-auto text-xs"
+                    />
+                  </div>
+                </div>
+
+                {/* Resumen de Totales */}
+                <div className="p-3.5 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-xl flex flex-col sm:flex-row justify-between sm:items-center gap-1.5">
+                  <span className="text-xs font-mono tabular-nums text-[var(--text-secondary)]">
+                    Subtotal: ${calcSubtotal.toLocaleString('es-CO')} · IVA: ${calcTax.toLocaleString('es-CO')}
+                  </span>
+                  <span className="text-base font-mono tabular-nums font-semibold text-[var(--text-primary)]">
+                    Total: ${calcTotal.toLocaleString('es-CO')} COP
+                  </span>
                 </div>
               </div>
 
-              {/* Resumen de Totales */}
-              <div className="p-3 bg-slate-50 dark:bg-slate-800/80 rounded-xl flex justify-between items-center text-sm">
-                <span className="text-xs text-slate-500 dark:text-slate-400">
-                  Subtotal: ${calcSubtotal.toLocaleString('es-CO')} | IVA: ${calcTax.toLocaleString('es-CO')}
-                </span>
-                <span className="text-base font-bold text-slate-900 dark:text-white">
-                  Total Cotizado: ${calcTotal.toLocaleString('es-CO')} COP
-                </span>
-              </div>
-
-              <div className="flex justify-end gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+              <div className="modal-footer">
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
+                  className="btn btn-secondary"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={isSaving}
-                  className="px-5 py-2 text-sm font-medium bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg shadow-sm disabled:opacity-50 transition-colors"
+                  className="btn btn-primary"
                 >
                   {isSaving ? 'Guardando...' : editingQuoteId ? 'Actualizar Cotización' : 'Crear Cotización'}
                 </button>
@@ -954,72 +1068,92 @@ export default function Quotes() {
       {/* MODAL CONVERTIR A FACTURA ELECTRÓNICA DIAN              */}
       {/* ======================================================== */}
       {convertingQuote && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full p-6 shadow-xl border border-slate-200 dark:border-slate-800">
-            <div className="flex justify-between items-center pb-3 border-b border-slate-100 dark:border-slate-800">
-              <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <IconFileInvoice className="text-purple-600" size={20} />
-                Emisión de Factura DIAN
-              </h3>
+        <div className="modal-overlay">
+          <div className="modal max-w-lg">
+            <div className="modal-header">
+              <div className="flex items-center gap-2.5">
+                <div className="icon-box icon-box-sm icon-box-brand">
+                  <IconFileInvoice size={16} />
+                </div>
+                <h3 className="text-base font-bold text-[var(--text-primary)]">
+                  Emisión de Factura DIAN
+                </h3>
+              </div>
               <button
+                type="button"
                 onClick={() => setConvertingQuote(null)}
-                className="p-1 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                className="btn btn-ghost btn-sm"
+                aria-label="Cerrar modal"
               >
                 <IconX size={18} />
               </button>
             </div>
 
             {convertResult ? (
-              <div className="mt-4 space-y-4 text-center">
-                <div className="w-12 h-12 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 flex items-center justify-center mx-auto">
-                  <IconCheck size={28} />
-                </div>
-                <div>
-                  <h4 className="text-base font-bold text-slate-900 dark:text-white">¡Factura DIAN Emitida con Éxito!</h4>
-                  <p className="text-xs text-slate-500 mt-1">
-                    Número oficial asignado: <span className="font-mono font-bold text-purple-600">{convertResult.invoice_number}</span>
-                  </p>
-                  {convertResult.cufe && (
-                    <p className="text-[10px] font-mono text-slate-400 break-all mt-2 p-2 bg-slate-50 dark:bg-slate-800 rounded-lg">
-                      CUFE: {convertResult.cufe}
+              <>
+                <div className="modal-body space-y-4 text-center">
+                  <div className="icon-box icon-box-brand w-12 h-12 rounded-xl mx-auto">
+                    <IconCheck size={24} />
+                  </div>
+                  <div>
+                    <h4 className="text-base font-bold text-[var(--text-primary)]">Factura DIAN Emitida con Éxito</h4>
+                    <p className="text-xs text-[var(--text-secondary)] mt-1">
+                      Número oficial asignado:{' '}
+                      <span className="font-mono tabular-nums font-semibold text-[var(--status-success-text)]">
+                        {convertResult.invoice_number}
+                      </span>
                     </p>
-                  )}
+                    {convertResult.cufe && (
+                      <p className="text-[11px] font-mono text-[var(--text-muted)] break-all mt-3 p-2.5 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-lg">
+                        CUFE: {convertResult.cufe}
+                      </p>
+                    )}
+                  </div>
                 </div>
-                <button
-                  onClick={() => setConvertingQuote(null)}
-                  className="w-full py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-lg transition-colors"
-                >
-                  Cerrar
-                </button>
-              </div>
+                <div className="modal-footer">
+                  <button
+                    type="button"
+                    onClick={() => setConvertingQuote(null)}
+                    className="btn btn-primary w-full"
+                  >
+                    Cerrar
+                  </button>
+                </div>
+              </>
             ) : (
-              <div className="mt-4 space-y-4">
-                <p className="text-sm text-slate-600 dark:text-slate-300">
-                  ¿Deseas emitir formalmente la Factura Electrónica ante la DIAN para la cotización{' '}
-                  <span className="font-bold font-mono text-indigo-600">{convertingQuote.quote_number}</span>?
-                </p>
+              <>
+                <div className="modal-body space-y-4">
+                  <p className="text-sm text-[var(--text-secondary)]">
+                    ¿Deseas emitir formalmente la Factura Electrónica ante la DIAN para la cotización{' '}
+                    <span className="font-semibold font-mono tabular-nums text-[var(--text-primary)]">
+                      {convertingQuote.quote_number}
+                    </span>?
+                  </p>
 
-                <div className="p-3 bg-slate-50 dark:bg-slate-800 rounded-xl space-y-1 text-xs">
-                  <div className="flex justify-between">
-                    <span className="text-slate-500">Cliente:</span>
-                    <span className="font-semibold text-slate-900 dark:text-white">{convertingQuote.contact_name || 'No especificado'}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-slate-500">Valor a facturar:</span>
-                    <span className="font-bold text-slate-900 dark:text-white">${Number(convertingQuote.total).toLocaleString('es-CO')} COP</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-slate-500">Proveedor Fiscal:</span>
-                    <span className="font-semibold text-purple-600">Factus API V2 (DIAN)</span>
+                  <div className="p-3.5 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-xl space-y-2 text-xs">
+                    <div className="flex justify-between gap-2">
+                      <span className="text-[var(--text-secondary)]">Cliente:</span>
+                      <span className="font-semibold text-[var(--text-primary)]">{convertingQuote.contact_name || 'No especificado'}</span>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <span className="text-[var(--text-secondary)]">Valor a facturar:</span>
+                      <span className="font-mono tabular-nums font-semibold text-[var(--text-primary)]">
+                        ${Number(convertingQuote.total).toLocaleString('es-CO')} COP
+                      </span>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <span className="text-[var(--text-secondary)]">Proveedor Fiscal:</span>
+                      <span className="badge badge-dian">Factus API V2 (DIAN)</span>
+                    </div>
                   </div>
                 </div>
 
-                <div className="flex justify-end gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+                <div className="modal-footer">
                   <button
                     type="button"
                     onClick={() => setConvertingQuote(null)}
                     disabled={isConverting}
-                    className="px-4 py-2 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
+                    className="btn btn-secondary"
                   >
                     Cancelar
                   </button>
@@ -1027,22 +1161,22 @@ export default function Quotes() {
                     type="button"
                     onClick={handleConfirmConvert}
                     disabled={isConverting}
-                    className="inline-flex items-center gap-2 px-5 py-2 text-sm font-medium bg-purple-600 hover:bg-purple-700 text-white rounded-lg shadow-sm disabled:opacity-50 transition-colors"
+                    className="btn btn-primary"
                   >
                     {isConverting ? (
                       <>
-                        <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                        Emitiendo en DIAN...
+                        <div className="w-4 h-4 border-2 border-[var(--brand-on-primary)] border-t-transparent rounded-full animate-spin" />
+                        <span>Emitiendo en DIAN...</span>
                       </>
                     ) : (
                       <>
                         <IconFileInvoice size={16} />
-                        Confirmar y Emitir DIAN
+                        <span>Confirmar y Emitir DIAN</span>
                       </>
                     )}
                   </button>
                 </div>
-              </div>
+              </>
             )}
           </div>
         </div>
@@ -1052,144 +1186,153 @@ export default function Quotes() {
       {/* MODAL CATÁLOGO / TARIFARIO DE SERVICIOS Y PRODUCTOS      */}
       {/* ======================================================== */}
       {isCatalogModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-3xl w-full p-6 shadow-xl border border-slate-200 dark:border-slate-800 my-8 space-y-5">
-            <div className="flex justify-between items-center pb-3 border-b border-slate-100 dark:border-slate-800">
-              <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <IconPackages className="text-indigo-500" size={22} />
-                Catálogo / Tarifario de Servicios y Productos
-              </h2>
+        <div className="modal-overlay">
+          <div className="modal max-w-3xl">
+            <div className="modal-header">
+              <div className="flex items-center gap-2.5">
+                <div className="icon-box icon-box-sm icon-box-brand">
+                  <IconPackages size={16} />
+                </div>
+                <h2 className="text-base font-bold text-[var(--text-primary)]">
+                  Catálogo / Tarifario de Servicios y Productos
+                </h2>
+              </div>
               <button
+                type="button"
                 onClick={() => setIsCatalogModalOpen(false)}
-                className="p-1 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                className="btn btn-ghost btn-sm"
+                aria-label="Cerrar modal"
               >
-                <IconX size={20} />
+                <IconX size={18} />
               </button>
             </div>
 
-            {/* Formulario rápido para agregar al tarifario */}
-            <form onSubmit={handleCreateCatalogItem} className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-3">
-              <div className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
-                Agregar Nuevo Servicio o Producto Reutilizable
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
-                <select
-                  value={newCatalogItem.item_type}
-                  onChange={(e) => {
-                    const t = e.target.value as 'service' | 'product';
-                    setNewCatalogItem({
-                      ...newCatalogItem,
-                      item_type: t,
-                      unit_measure: t === 'service' ? 'servicio' : 'unidad',
-                    });
-                  }}
-                  className="px-2.5 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
-                >
-                  <option value="service">Servicio / Póliza</option>
-                  <option value="product">Producto</option>
-                </select>
-                <input
-                  type="text"
-                  required
-                  placeholder="Nombre (Ej: Instalación Cámara IP)"
-                  value={newCatalogItem.name}
-                  onChange={(e) => setNewCatalogItem({ ...newCatalogItem, name: e.target.value })}
-                  className="sm:col-span-2 px-2.5 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
-                />
-                <input
-                  type="number"
-                  required
-                  min={0}
-                  step="1000"
-                  placeholder="Tarifa ($ COP)"
-                  value={newCatalogItem.sale_price}
-                  onChange={(e) => setNewCatalogItem({ ...newCatalogItem, sale_price: Number(e.target.value) })}
-                  className="px-2.5 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-mono text-right"
-                />
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
-                <input
-                  type="text"
-                  placeholder="Código / SKU (Opcional)"
-                  value={newCatalogItem.sku}
-                  onChange={(e) => setNewCatalogItem({ ...newCatalogItem, sku: e.target.value })}
-                  className="px-2.5 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-mono"
-                />
-                <input
-                  type="text"
-                  placeholder="Categoría (Ej: CCTV, Soporte)"
-                  value={newCatalogItem.category}
-                  onChange={(e) => setNewCatalogItem({ ...newCatalogItem, category: e.target.value })}
-                  className="px-2.5 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
-                />
-                <input
-                  type="text"
-                  placeholder="Unidad (servicio, hora, mes)"
-                  value={newCatalogItem.unit_measure}
-                  onChange={(e) => setNewCatalogItem({ ...newCatalogItem, unit_measure: e.target.value })}
-                  className="px-2.5 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
-                />
-                <button
-                  type="submit"
-                  disabled={catalogSaving}
-                  className="px-3 py-2 text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg disabled:opacity-50"
-                >
-                  {catalogSaving ? 'Guardando...' : '+ Guardar en Tarifario'}
-                </button>
-              </div>
-            </form>
-
-            {/* Listado de ítems */}
-            <div className="max-h-72 overflow-y-auto border border-slate-200 dark:border-slate-800 rounded-xl">
-              {catalogItems.length === 0 ? (
-                <div className="p-8 text-center text-xs text-slate-500">
-                  Aún no hay servicios ni productos registrados en el tarifario.
+            <div className="modal-body space-y-5">
+              {/* Formulario rápido para agregar al tarifario */}
+              <form
+                onSubmit={handleCreateCatalogItem}
+                className="p-4 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] space-y-3"
+              >
+                <div className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+                  Agregar Nuevo Servicio o Producto Reutilizable
                 </div>
-              ) : (
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 dark:bg-slate-800 text-slate-500 uppercase">
-                    <tr>
-                      <th className="px-3 py-2">Código</th>
-                      <th className="px-3 py-2">Tipo</th>
-                      <th className="px-3 py-2">Nombre / Unidad</th>
-                      <th className="px-3 py-2 text-right">Tarifa</th>
-                      <th className="px-3 py-2 text-right">Quitar</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {catalogItems.map((c) => (
-                      <tr key={c.id}>
-                        <td className="px-3 py-2 font-mono text-indigo-600 dark:text-indigo-400">{c.sku}</td>
-                        <td className="px-3 py-2">
-                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                            (c.item_type || 'product') === 'service'
-                              ? 'bg-purple-100 dark:bg-purple-950/60 text-purple-600 dark:text-purple-300'
-                              : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-                          }`}>
-                            {(c.item_type || 'product') === 'service' ? 'Servicio' : 'Producto'}
-                          </span>
-                        </td>
-                        <td className="px-3 py-2 font-medium text-slate-800 dark:text-slate-200">
-                          {c.name} <span className="text-slate-400">({c.unit_measure})</span>
-                        </td>
-                        <td className="px-3 py-2 text-right font-mono font-semibold text-slate-900 dark:text-white">
-                          ${Number(c.sale_price).toLocaleString('es-CO')}
-                        </td>
-                        <td className="px-3 py-2 text-right">
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteCatalogItem(c.id)}
-                            className="p-1 text-slate-400 hover:text-red-500"
-                            title="Desactivar del catálogo"
-                          >
-                            <IconTrash size={14} />
-                          </button>
-                        </td>
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+                  <select
+                    value={newCatalogItem.item_type}
+                    onChange={(e) => {
+                      const t = e.target.value as 'service' | 'product';
+                      setNewCatalogItem({
+                        ...newCatalogItem,
+                        item_type: t,
+                        unit_measure: t === 'service' ? 'servicio' : 'unidad',
+                      });
+                    }}
+                    className="input h-9 text-xs"
+                  >
+                    <option value="service">Servicio / Póliza</option>
+                    <option value="product">Producto</option>
+                  </select>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Nombre (Ej: Instalación Cámara IP)"
+                    value={newCatalogItem.name}
+                    onChange={(e) => setNewCatalogItem({ ...newCatalogItem, name: e.target.value })}
+                    className="sm:col-span-2 input h-9 text-xs"
+                  />
+                  <input
+                    type="number"
+                    required
+                    min={0}
+                    step="1000"
+                    placeholder="Tarifa ($ COP)"
+                    value={newCatalogItem.sale_price}
+                    onChange={(e) => setNewCatalogItem({ ...newCatalogItem, sale_price: Number(e.target.value) })}
+                    className="input h-9 text-xs font-mono tabular-nums text-right"
+                  />
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+                  <input
+                    type="text"
+                    placeholder="Código / SKU (Opcional)"
+                    value={newCatalogItem.sku}
+                    onChange={(e) => setNewCatalogItem({ ...newCatalogItem, sku: e.target.value })}
+                    className="input h-9 text-xs font-mono tabular-nums"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Categoría (Ej: CCTV, Soporte)"
+                    value={newCatalogItem.category}
+                    onChange={(e) => setNewCatalogItem({ ...newCatalogItem, category: e.target.value })}
+                    className="input h-9 text-xs"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Unidad (servicio, hora, mes)"
+                    value={newCatalogItem.unit_measure}
+                    onChange={(e) => setNewCatalogItem({ ...newCatalogItem, unit_measure: e.target.value })}
+                    className="input h-9 text-xs"
+                  />
+                  <button
+                    type="submit"
+                    disabled={catalogSaving}
+                    className="btn btn-primary h-9 text-xs"
+                  >
+                    <IconPlus size={14} />
+                    <span>{catalogSaving ? 'Guardando...' : 'Guardar en Tarifario'}</span>
+                  </button>
+                </div>
+              </form>
+
+              {/* Listado de ítems */}
+              <div className="max-h-72 overflow-y-auto border border-[var(--border-subtle)] rounded-xl">
+                {catalogItems.length === 0 ? (
+                  <div className="p-8 text-center text-xs text-[var(--text-secondary)]">
+                    Aún no hay servicios ni productos registrados en el tarifario.
+                  </div>
+                ) : (
+                  <table className="table">
+                    <thead>
+                      <tr>
+                        <th>Código</th>
+                        <th>Tipo</th>
+                        <th>Nombre / Unidad</th>
+                        <th className="text-right">Tarifa</th>
+                        <th className="text-right">Quitar</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
+                    </thead>
+                    <tbody>
+                      {catalogItems.map((c) => (
+                        <tr key={c.id}>
+                          <td className="font-mono tabular-nums font-semibold text-[var(--text-primary)]">{c.sku}</td>
+                          <td>
+                            <span className={`badge ${(c.item_type || 'product') === 'service' ? 'badge-neutral' : 'badge-info'}`}>
+                              {(c.item_type || 'product') === 'service' ? 'Servicio' : 'Producto'}
+                            </span>
+                          </td>
+                          <td className="font-medium text-[var(--text-primary)]">
+                            {c.name}{' '}
+                            <span className="text-[var(--text-muted)] text-xs">({c.unit_measure})</span>
+                          </td>
+                          <td className="text-right font-mono tabular-nums font-semibold text-[var(--text-primary)]">
+                            ${Number(c.sale_price).toLocaleString('es-CO')}
+                          </td>
+                          <td className="text-right">
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteCatalogItem(c.id)}
+                              className="btn btn-danger btn-sm px-1.5"
+                              title="Desactivar del catálogo"
+                            >
+                              <IconTrash size={14} />
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </div>
             </div>
           </div>
         </div>

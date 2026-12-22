@@ -164,7 +164,7 @@ export const Purchases: React.FC = () => {
           </button>
           <button className="btn btn-primary flex items-center gap-1.5" onClick={() => setShowModal(true)}>
             <IconPlus size={16} />
-            <span>+ Nueva Compra</span>
+            <span>Nueva Compra</span>
           </button>
         </div>
       </div>
@@ -172,7 +172,7 @@ export const Purchases: React.FC = () => {
       {error && (
         <div className="alert-banner alert-banner-danger">
           <div className="flex items-center gap-2">
-            <IconAlertTriangle size={18} className="text-red-500 shrink-0" />
+            <IconAlertTriangle size={18} className="text-[var(--status-danger-text)] shrink-0" />
             <span>{error}</span>
           </div>
         </div>
@@ -186,11 +186,11 @@ export const Purchases: React.FC = () => {
         </div>
         <div className="stat-card">
           <div className="stat-label">Proveedores Activos</div>
-          <div className="stat-value text-indigo-600 dark:text-indigo-400">{suppliers.length}</div>
+          <div className="stat-value text-[var(--text-primary)]">{suppliers.length}</div>
         </div>
         <div className="stat-card">
           <div className="stat-label">Gasto Total en Compras</div>
-          <div className="stat-value text-red-600 dark:text-red-400">
+          <div className="stat-value text-[var(--status-danger-text)]">
             {formatCOP(purchases.reduce((acc, p) => acc + p.total, 0))}
           </div>
         </div>
@@ -261,10 +261,10 @@ export const Purchases: React.FC = () => {
                         <span className="text-muted">-</span>
                       )}
                     </td>
-                    <td className="text-right text-muted font-mono">{formatCOP(p.subtotal)}</td>
-                    <td className="text-right text-muted font-mono">{formatCOP(p.tax)}</td>
-                    <td className="text-right font-bold font-mono text-red-600 dark:text-red-400">{formatCOP(p.total)}</td>
-                    <td className="text-xs text-muted font-mono">
+                    <td className="text-right text-[var(--text-muted)] font-mono tabular-nums">{formatCOP(p.subtotal)}</td>
+                    <td className="text-right text-[var(--text-muted)] font-mono tabular-nums">{formatCOP(p.tax)}</td>
+                    <td className="text-right font-semibold font-mono tabular-nums text-[var(--status-danger-text)]">{formatCOP(p.total)}</td>
+                    <td className="text-xs text-[var(--text-muted)] font-mono tabular-nums">
                       {new Date(p.created_at).toLocaleDateString('es-CO')}
                     </td>
                   </tr>
@@ -282,7 +282,7 @@ export const Purchases: React.FC = () => {
             <h3 className="font-bold text-sm text-primary">Proveedores Registrados</h3>
             <button className="btn btn-secondary btn-sm flex items-center gap-1.5" onClick={() => setShowSupplierModal(true)}>
               <IconPlus size={14} />
-              <span>+ Nuevo Proveedor</span>
+              <span>Nuevo Proveedor</span>
             </button>
           </div>
           <div className="table-container card">
@@ -327,8 +327,10 @@ export const Purchases: React.FC = () => {
         <div className="modal-overlay">
           <div className="modal" style={{ maxWidth: '750px' }}>
             <div className="modal-header">
-              <div className="flex items-center gap-2 text-primary font-bold">
-                <IconShoppingCart size={20} className="text-indigo-500" />
+              <div className="flex items-center gap-2 text-[var(--text-primary)] font-bold">
+                <div className="icon-box icon-box-sm icon-box-brand">
+                  <IconShoppingCart size={16} />
+                </div>
                 <h3 className="text-base">Registrar Compra a Proveedor</h3>
               </div>
               <button className="btn-ghost p-1 rounded-md text-muted hover:text-primary" onClick={() => setShowModal(false)}>✕</button>
@@ -437,9 +439,9 @@ export const Purchases: React.FC = () => {
                       <span>IVA (19%):</span>
                       <span className="font-mono">{formatCOP(tax)}</span>
                     </div>
-                    <div className="flex justify-between font-bold text-sm border-t border-default pt-1.5 text-primary">
+                    <div className="flex justify-between font-bold text-sm border-t border-[var(--border-subtle)] pt-1.5 text-[var(--text-primary)]">
                       <span>Total Compra:</span>
-                      <span className="font-mono text-red-600 dark:text-red-400">{formatCOP(total)}</span>
+                      <span className="font-mono tabular-nums text-[var(--status-danger-text)]">{formatCOP(total)}</span>
                     </div>
                   </div>
                 </div>

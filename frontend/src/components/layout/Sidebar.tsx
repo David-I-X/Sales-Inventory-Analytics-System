@@ -151,12 +151,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
           {(hasModule('ml_leads') || hasModule('ml_inventory')) && (
             <NavLink to="/ml" className={navClass} onClick={handleLinkClick}>
-              <IconBrain
-                size={17}
-                className="sidebar-icon shrink-0"
-                style={{ color: 'var(--ml-accent)' }}
-              />
-              {!collapsed && <span className="sidebar-text">Motor IA / ML</span>}
+              <IconBrain size={17} className="sidebar-icon shrink-0" />
+              {!collapsed && <span className="sidebar-text">Motor Predictivo IA</span>}
             </NavLink>
           )}
         </div>
@@ -184,12 +180,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
           {!collapsed && <span className="sidebar-text">Mi Perfil</span>}
         </NavLink>
 
-        <ThemeToggle collapsed={collapsed} />
+        <div className="sm:hidden">
+          <ThemeToggle collapsed={collapsed} />
+        </div>
 
         <button
           onClick={logout}
-          className="sidebar-item w-full text-left"
-          style={{ color: 'var(--status-danger-text)' }}
+          className="sidebar-item w-full text-left hover:!text-[var(--status-danger-text)]"
           aria-label="Cerrar sesión"
         >
           <IconLogout size={17} className="sidebar-icon shrink-0" />
