@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import type { FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import { api } from '../services/api';
 import { catalogService } from '../services/catalogService';
 import type { Invoice, Contact, Product } from '../types';
@@ -247,6 +248,7 @@ export default function Invoices() {
                 <th className="text-right">Subtotal</th>
                 <th className="text-right">Total (IVA 19%)</th>
                 <th>Estado DIAN</th>
+                <th>Cobro</th>
                 <th>CUFE</th>
                 <th className="text-center">Acciones</th>
               </tr>
@@ -254,7 +256,7 @@ export default function Invoices() {
             <tbody>
               {isLoading ? (
                 <tr>
-                  <td colSpan={8} className="text-center py-16">
+                  <td colSpan={9} className="text-center py-16">
                     <div className="flex flex-col items-center justify-center gap-3 text-secondary">
                       <div className="animate-spin w-9 h-9 border-2 spinner-brand rounded-full"></div>
                       <p className="font-medium text-xs">Cargando facturas DIAN...</p>
@@ -263,7 +265,7 @@ export default function Invoices() {
                 </tr>
               ) : error ? (
                 <tr>
-                  <td colSpan={8} className="text-center py-12">
+                  <td colSpan={9} className="text-center py-12">
                     <div className="flex flex-col items-center justify-center gap-2 text-[var(--status-danger-text)]">
                       <IconAlertTriangle size={36} />
                       <p className="text-sm font-medium">{error}</p>
@@ -272,7 +274,7 @@ export default function Invoices() {
                 </tr>
               ) : invoices.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="text-center py-16">
+                  <td colSpan={9} className="text-center py-16">
                     <div className="flex flex-col items-center justify-center gap-2 text-secondary">
                       <IconFileText size={40} className="text-muted opacity-60" />
                       <p className="font-medium text-sm">No hay facturas emitidas</p>
@@ -311,6 +313,17 @@ export default function Invoices() {
                       </td>
                       <td>{getStatusBadge(invoice.dian_status || 'accepted')}</td>
                       <td>
+                        {invoice.payment_status === 'paid' ? (
+                          <span className="badge badge-success">Pagada</span>
+                        ) : invoice.payment_status === 'overdue' ? (
+                          <span className="badge badge-danger">Vencida</span>
+                        ) : invoice.payment_status === 'partial' ? (
+                          <span className="badge badge-warning">Parcial</span>
+                        ) : (
+                          <span className="badge badge-neutral">Pendiente</span>
+                        )}
+                      </td>
+                      <td>
                         <span 
                           className="text-xs font-mono text-muted truncate max-w-[120px] block cursor-help" 
                           title={invoice.cufe || ''}
@@ -344,7 +357,16 @@ export default function Invoices() {
                               <span>DIAN</span>
                             </a>
                           ) : null}
-                          {!pdfUrl && !qrUrl && (
+                          {invoice.payment_status !== 'paid' && (
+                            <Link
+                              to="/receivables"
+                              className="btn-link"
+                              title="Gestionar recaudo o link Factus Pay"
+                            >
+                              <span>Cobrar</span>
+                            </Link>
+                          )}
+                          {!pdfUrl && !qrUrl && invoice.payment_status === 'paid' && (
                             <span className="text-[11px] text-muted">-</span>
                           )}
                         </div>

@@ -19,6 +19,8 @@ from app.models.invoice import Invoice
 from app.models.product import Product
 from app.models.inventory_movement import InventoryMovement
 from app.models.accounting_entry import AccountingEntry
+from app.models.payment import Payment
+from app.services.factus_pay_service import compute_payment_status
 from app.schemas.quote import (
     QuoteCreate,
     QuoteUpdate,
@@ -398,7 +400,24 @@ async def convert_quote_to_invoice(
 
     official_number = dian_response.get("number") or invoice_number
 
-    # 5. Crear la Factura en el esquema del tenant
+    # 5. Calcular anticipos confirmados de la cotización y crear Factura
+    now_inv = datetime.now(timezone.utc)
+    due_date_inv = now_inv + timedelta(days=30)
+    quote_advances = session.exec(
+        select(Payment).where(
+            Payment.quote_id == quote.id,
+            Payment.status == "confirmed",
+        )
+    ).all()
+    total_advances = sum(
+        (Decimal(str(p.amount or 0)) for p in quote_advances),
+        Decimal("0.00"),
+    )
+    applied_paid = min(Decimal(str(quote.total)), total_advances)
+    inv_payment_status = compute_payment_status(
+        Decimal(str(quote.total)), applied_paid, due_date_inv, now_inv
+    )
+
     invoice = Invoice(
         tenant_id=tenant.id,
         contact_id=contact.id,
@@ -410,25 +429,40 @@ async def convert_quote_to_invoice(
         line_items=quote.items,
         dian_status=dian_response.get("status", "accepted"),
         dian_response=dian_response,
-        issued_at=datetime.now(timezone.utc),
-        dian_responded_at=datetime.now(timezone.utc)
+        issued_at=now_inv,
+        dian_responded_at=now_inv,
+        due_date=due_date_inv,
+        amount_paid=applied_paid,
+        payment_status=inv_payment_status,
     )
     session.add(invoice)
     session.flush()
 
-    # 6. Automatización Contable si 'accounting' está activo
+    # Vincular anticipos existentes a la factura emitida
+    for adv in quote_advances:
+        adv.invoice_id = invoice.id
+        session.add(adv)
+
+    # 6. Automatización Contable si 'accounting' está activo (evitando duplicar anticipos ya asentados)
     if "accounting" in modules:
-        entry = AccountingEntry(
-            entry_type="income",
-            amount=quote.total,
-            category="ventas",
-            description=f"Factura {invoice.invoice_number} (Origen: {quote.quote_number}) - {contact.name}",
-            reference_type="invoice",
-            reference_id=invoice.id,
-            entry_date=datetime.now(timezone.utc),
-            created_at=datetime.now(timezone.utc)
-        )
-        session.add(entry)
+        remaining_to_book = Decimal(str(quote.total)) - total_advances
+        if remaining_to_book > Decimal("0.00"):
+            desc = (
+                f"Saldo Factura {invoice.invoice_number} (Origen: {quote.quote_number}, anticipos previos descontados) - {contact.name}"
+                if total_advances > Decimal("0.00")
+                else f"Factura {invoice.invoice_number} (Origen: {quote.quote_number}) - {contact.name}"
+            )
+            entry = AccountingEntry(
+                entry_type="income",
+                amount=remaining_to_book,
+                category="ventas",
+                description=desc,
+                reference_type="invoice",
+                reference_id=invoice.id,
+                entry_date=now_inv,
+                created_at=now_inv
+            )
+            session.add(entry)
 
     # 7. Automatización de Stock si 'inventory' está activo y el ítem es producto físico (no servicio)
     if "inventory" in modules:

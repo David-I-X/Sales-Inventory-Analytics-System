@@ -17,6 +17,7 @@ class InvoiceCreate(BaseModel):
     auto_accounting: bool = True
     commission_amount: Optional[float] = None
     invoice_type: Optional[str] = "standard"  # "standard", "mandate_service", "platform_commission"
+    due_days: int = 30
 
 class InvoiceResponse(BaseModel):
     id: int
@@ -27,6 +28,10 @@ class InvoiceResponse(BaseModel):
     subtotal: float
     tax: float
     total: float
+    amount_paid: float = 0.0
+    balance_due: float = 0.0
+    payment_status: str = "pending"
+    due_date: Optional[datetime] = None
     line_items: Optional[List[Dict[str, Any]]] = None
     issued_at: datetime
     dian_responded_at: Optional[datetime] = None
@@ -38,25 +43,27 @@ class InvoiceResponse(BaseModel):
     @classmethod
     def extract_links(cls, data: Any) -> Any:
         try:
-            dian_resp = None
-            if hasattr(data, "dian_response"):
-                dian_resp = data.dian_response
+            d: Optional[Dict[str, Any]] = None
+            if hasattr(data, "__dict__"):
+                d = dict(data.__dict__)
             elif isinstance(data, dict):
-                dian_resp = data.get("dian_response")
-                
-            if dian_resp and isinstance(dian_resp, dict):
-                links = dian_resp.get("links") or dian_resp.get("data", {}).get("links") or {}
-                qr = dian_resp.get("qr_url") or links.get("qr")
-                pdf = dian_resp.get("pdf_url") or links.get("public_url")
-                
-                if hasattr(data, "__dict__"):
-                    d = dict(data.__dict__)
+                d = dict(data)
+
+            if d is not None:
+                dian_resp = d.get("dian_response")
+                if dian_resp and isinstance(dian_resp, dict):
+                    links = dian_resp.get("links") or dian_resp.get("data", {}).get("links") or {}
+                    qr = dian_resp.get("qr_url") or links.get("qr")
+                    pdf = dian_resp.get("pdf_url") or links.get("public_url")
                     d.setdefault("qr_url", qr)
                     d.setdefault("pdf_url", pdf)
-                    return d
-                elif isinstance(data, dict):
-                    data.setdefault("qr_url", qr)
-                    data.setdefault("pdf_url", pdf)
+
+                total_val = float(d.get("total") or 0.0)
+                paid_val = float(d.get("amount_paid") or 0.0)
+                d["amount_paid"] = paid_val
+                d["balance_due"] = max(0.0, round(total_val - paid_val, 2))
+                d.setdefault("payment_status", "paid" if paid_val >= total_val and total_val >= 0 else "pending")
+                return d
         except Exception:
             pass
         return data

@@ -1,5 +1,5 @@
 from typing import List, Optional
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from fastapi import APIRouter, Depends, HTTPException, Query, BackgroundTasks
 from sqlmodel import Session, select
@@ -73,6 +73,7 @@ async def create_invoice(
 
     # 4. Crear factura con respuesta de la DIAN en una sola transacción limpia
     now = datetime.now(timezone.utc)
+    due_days = max(0, int(invoice_in.due_days or 30))
     invoice = Invoice(
         tenant_id=tenant.id,
         contact_id=contact.id,
@@ -85,7 +86,10 @@ async def create_invoice(
         dian_status=dian_response.get("status", "accepted"),
         dian_response=dian_response,
         issued_at=now,
-        dian_responded_at=now
+        dian_responded_at=now,
+        due_date=now + timedelta(days=due_days),
+        amount_paid=Decimal("0.00"),
+        payment_status="pending",
     )
     
     session.add(invoice)

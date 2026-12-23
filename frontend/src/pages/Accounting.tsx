@@ -126,6 +126,7 @@ export const Accounting: React.FC = () => {
       purchase: 'Compra',
       expense: 'Gasto',
       quote: 'Cotización',
+      payment: 'Recibo',
     };
     const label = labels[refType.toLowerCase()] || refType;
     return refId ? `${label} #${refId}` : label;
@@ -138,6 +139,8 @@ export const Accounting: React.FC = () => {
       proveedores: 'Proveedores',
       servicios: 'Servicios',
       ventas: 'Ventas',
+      anticipos: 'Anticipos',
+      recaudo_cartera: 'Recaudo Cartera',
       transporte: 'Transporte',
       impuestos: 'Impuestos',
       otros: 'Otros',

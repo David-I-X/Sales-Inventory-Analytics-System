@@ -23,6 +23,9 @@ class Invoice(SQLModel, table=True):
     
     issued_at: datetime = Field(default_factory=get_utc_now)
     dian_responded_at: Optional[datetime] = None
+    due_date: Optional[datetime] = Field(default=None)
+    amount_paid: Decimal = Field(default=Decimal("0.00"), max_digits=12, decimal_places=2)
+    payment_status: str = Field(default="pending", index=True)  # pending, partial, paid, overdue
     
     # Relationships
     contact: Optional["Contact"] = Relationship(back_populates="invoices")

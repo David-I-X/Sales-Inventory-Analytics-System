@@ -94,6 +94,71 @@ def ensure_tenant_schema_tables(schema: str, session: Session):
             created_by VARCHAR,
             created_at TIMESTAMP DEFAULT NOW()
         );
+
+        ALTER TABLE "{schema}".invoices ADD COLUMN IF NOT EXISTS due_date TIMESTAMP;
+        ALTER TABLE "{schema}".invoices ADD COLUMN IF NOT EXISTS amount_paid NUMERIC(12,2) DEFAULT 0;
+        ALTER TABLE "{schema}".invoices ADD COLUMN IF NOT EXISTS payment_status VARCHAR DEFAULT 'pending';
+
+        CREATE TABLE IF NOT EXISTS "{schema}".quotes (
+            id SERIAL PRIMARY KEY,
+            quote_number VARCHAR NOT NULL,
+            contact_id INTEGER,
+            title VARCHAR DEFAULT 'Cotización de Servicios / Productos',
+            status VARCHAR DEFAULT 'draft',
+            subtotal NUMERIC(12,2) DEFAULT 0,
+            tax_rate NUMERIC(5,2) DEFAULT 0.19,
+            tax NUMERIC(12,2) DEFAULT 0,
+            discount NUMERIC(12,2) DEFAULT 0,
+            total NUMERIC(12,2) DEFAULT 0,
+            items JSONB DEFAULT '[]',
+            terms TEXT,
+            notes TEXT,
+            issued_at TIMESTAMP DEFAULT NOW(),
+            valid_until TIMESTAMP DEFAULT (NOW() + INTERVAL '15 days'),
+            updated_at TIMESTAMP DEFAULT NOW(),
+            invoice_id INTEGER,
+            invoice_number VARCHAR
+        );
+
+        CREATE TABLE IF NOT EXISTS "{schema}".payments (
+            id SERIAL PRIMARY KEY,
+            payment_number VARCHAR NOT NULL,
+            contact_id INTEGER,
+            quote_id INTEGER,
+            invoice_id INTEGER,
+            payment_type VARCHAR DEFAULT 'payment',
+            amount NUMERIC(12,2) NOT NULL,
+            payment_method VARCHAR DEFAULT 'factus_pay',
+            status VARCHAR DEFAULT 'confirmed',
+            reference VARCHAR,
+            notes TEXT,
+            payment_date TIMESTAMP DEFAULT NOW(),
+            created_at TIMESTAMP DEFAULT NOW()
+        );
+
+        CREATE TABLE IF NOT EXISTS "{schema}".payment_links (
+            id SERIAL PRIMARY KEY,
+            reference VARCHAR UNIQUE NOT NULL,
+            provider VARCHAR DEFAULT 'factus_pay',
+            contact_id INTEGER,
+            quote_id INTEGER,
+            invoice_id INTEGER,
+            amount NUMERIC(12,2) NOT NULL,
+            currency VARCHAR DEFAULT 'COP',
+            description TEXT NOT NULL,
+            payment_url TEXT NOT NULL,
+            status VARCHAR DEFAULT 'pending',
+            expires_at TIMESTAMP NOT NULL,
+            paid_at TIMESTAMP,
+            payment_id INTEGER,
+            created_at TIMESTAMP DEFAULT NOW()
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_{schema}_payments_invoice ON "{schema}".payments(invoice_id);
+        CREATE INDEX IF NOT EXISTS idx_{schema}_payments_quote ON "{schema}".payments(quote_id);
+        CREATE INDEX IF NOT EXISTS idx_{schema}_payments_date ON "{schema}".payments(payment_date);
+        CREATE INDEX IF NOT EXISTS idx_{schema}_payment_links_ref ON "{schema}".payment_links(reference);
+        CREATE INDEX IF NOT EXISTS idx_{schema}_payment_links_status ON "{schema}".payment_links(status);
     '''))
     session.commit()
     _verified_schemas.add(schema)

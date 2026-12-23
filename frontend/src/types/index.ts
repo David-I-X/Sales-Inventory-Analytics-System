@@ -89,6 +89,10 @@ export interface Invoice {
   subtotal: number;
   tax: number;
   total: number;
+  amount_paid?: number;
+  balance_due?: number;
+  payment_status?: 'pending' | 'partial' | 'paid' | 'overdue' | string;
+  due_date?: string | null;
   line_items: LineItem[];
   dian_response: Record<string, unknown> | null;
   qr_url?: string | null;
@@ -348,4 +352,129 @@ export interface ConvertToInvoiceResponse {
   total: number;
   cufe?: string | null;
   message: string;
+}
+
+
+export interface PaymentItem {
+  id: number;
+  payment_number: string;
+  contact_id?: number | null;
+  contact_name?: string | null;
+  quote_id?: number | null;
+  quote_number?: string | null;
+  invoice_id?: number | null;
+  invoice_number?: string | null;
+  payment_type: 'payment' | 'advance' | string;
+  amount: number;
+  payment_method: string;
+  status: string;
+  reference?: string | null;
+  notes?: string | null;
+  payment_date: string;
+  created_at: string;
+}
+
+export interface PaymentCreatePayload {
+  invoice_id?: number;
+  quote_id?: number;
+  amount: number;
+  payment_method: string;
+  reference?: string;
+  notes?: string;
+}
+
+export interface PaymentLinkItem {
+  id: number;
+  reference: string;
+  provider: string;
+  contact_id?: number | null;
+  contact_name?: string | null;
+  quote_id?: number | null;
+  quote_number?: string | null;
+  invoice_id?: number | null;
+  invoice_number?: string | null;
+  amount: number;
+  currency: string;
+  description: string;
+  payment_url: string;
+  status: 'pending' | 'paid' | 'expired' | 'cancelled' | string;
+  expires_at: string;
+  paid_at?: string | null;
+  payment_id?: number | null;
+  created_at: string;
+}
+
+export interface PaymentLinkCreatePayload {
+  invoice_id?: number;
+  quote_id?: number;
+  amount?: number;
+  description?: string;
+  expires_in_hours?: number;
+}
+
+export interface PublicPaymentLink {
+  reference: string;
+  tenant_name: string;
+  provider: string;
+  amount: number;
+  currency: string;
+  description: string;
+  status: 'pending' | 'paid' | 'expired' | 'cancelled' | string;
+  expires_at: string;
+  paid_at?: string | null;
+  environment: string;
+}
+
+export interface AgingBuckets {
+  current: number;
+  days_1_30: number;
+  days_31_60: number;
+  days_60_plus: number;
+}
+
+export interface ReceivableItem {
+  invoice_id: number;
+  invoice_number: string;
+  contact_id?: number | null;
+  contact_name?: string | null;
+  contact_phone?: string | null;
+  issued_at: string;
+  due_date?: string | null;
+  total: number;
+  amount_paid: number;
+  balance_due: number;
+  payment_status: 'pending' | 'partial' | 'paid' | 'overdue' | string;
+  aging_bucket: 'current' | 'days_1_30' | 'days_31_60' | 'days_60_plus' | string;
+  active_link_id?: number | null;
+  active_link_url?: string | null;
+  active_link_reference?: string | null;
+}
+
+export interface QuoteAdvanceItem {
+  quote_id: number;
+  quote_number: string;
+  title: string;
+  status: string;
+  contact_id?: number | null;
+  contact_name?: string | null;
+  contact_phone?: string | null;
+  total: number;
+  advance_paid: number;
+  balance_due: number;
+  valid_until: string;
+  active_link_id?: number | null;
+  active_link_url?: string | null;
+  active_link_reference?: string | null;
+}
+
+export interface ReceivablesSummary {
+  total_receivable: number;
+  overdue_amount: number;
+  collected_month: number;
+  advances_held: number;
+  open_invoices_count: number;
+  overdue_invoices_count: number;
+  aging_buckets: AgingBuckets;
+  items: ReceivableItem[];
+  quote_advances: QuoteAdvanceItem[];
 }

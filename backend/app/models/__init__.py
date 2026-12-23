@@ -8,6 +8,7 @@ from .inventory_movement import InventoryMovement
 from .purchase import Purchase
 from .accounting_entry import AccountingEntry
 from .quote import Quote
+from .payment import Payment, PaymentLink
 
 __all__ = [
     "Tenant",
@@ -21,4 +22,6 @@ __all__ = [
     "Purchase",
     "AccountingEntry",
     "Quote",
+    "Payment",
+    "PaymentLink",
 ]

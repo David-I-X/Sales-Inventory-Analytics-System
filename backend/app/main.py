@@ -16,6 +16,7 @@ from app.api import auth
 from app.api import modules
 from app.api import quotes
 from app.api import catalog
+from app.api import payments
 from app.core.database import engine
 
 app = FastAPI(
@@ -46,6 +47,7 @@ app.include_router(ml.router, prefix=f"{settings.API_V1_STR}/ml", tags=["Machine
 app.include_router(modules.router, prefix=f"{settings.API_V1_STR}/modules", tags=["Tools & Modules"])
 app.include_router(quotes.router, prefix=f"{settings.API_V1_STR}/quotes", tags=["Quotes"])
 app.include_router(catalog.router, prefix=f"{settings.API_V1_STR}/catalog", tags=["Catalog"])
+app.include_router(payments.router, prefix=f"{settings.API_V1_STR}/payments", tags=["Payments & Receivables"])
 app.include_router(auth.router, prefix=f"{settings.API_V1_STR}/auth", tags=["Authentication"])
 
 @app.on_event("startup")
@@ -153,6 +155,40 @@ def startup_event():
                 updated_at TIMESTAMP DEFAULT NOW()
             );
             ALTER TABLE public.products ADD COLUMN IF NOT EXISTS item_type VARCHAR DEFAULT 'product';
+        '''))
+        session.execute(text('''
+            CREATE TABLE IF NOT EXISTS public.payments (
+                id SERIAL PRIMARY KEY,
+                payment_number VARCHAR NOT NULL,
+                contact_id INTEGER,
+                quote_id INTEGER,
+                invoice_id INTEGER,
+                payment_type VARCHAR DEFAULT 'payment',
+                amount NUMERIC(12,2) NOT NULL,
+                payment_method VARCHAR DEFAULT 'factus_pay',
+                status VARCHAR DEFAULT 'confirmed',
+                reference VARCHAR,
+                notes TEXT,
+                payment_date TIMESTAMP DEFAULT NOW(),
+                created_at TIMESTAMP DEFAULT NOW()
+            );
+            CREATE TABLE IF NOT EXISTS public.payment_links (
+                id SERIAL PRIMARY KEY,
+                reference VARCHAR UNIQUE NOT NULL,
+                provider VARCHAR DEFAULT 'factus_pay',
+                contact_id INTEGER,
+                quote_id INTEGER,
+                invoice_id INTEGER,
+                amount NUMERIC(12,2) NOT NULL,
+                currency VARCHAR DEFAULT 'COP',
+                description TEXT NOT NULL,
+                payment_url TEXT NOT NULL,
+                status VARCHAR DEFAULT 'pending',
+                expires_at TIMESTAMP NOT NULL,
+                paid_at TIMESTAMP,
+                payment_id INTEGER,
+                created_at TIMESTAMP DEFAULT NOW()
+            );
         '''))
         session.commit()
         
@@ -273,6 +309,50 @@ def startup_event():
                 CREATE INDEX IF NOT EXISTS idx_{schema}_quotes_number ON "{schema}".quotes(quote_number);
                 CREATE INDEX IF NOT EXISTS idx_{schema}_quotes_status ON "{schema}".quotes(status);
                 CREATE INDEX IF NOT EXISTS idx_{schema}_quotes_contact ON "{schema}".quotes(contact_id);
+
+                ALTER TABLE "{schema}".invoices ADD COLUMN IF NOT EXISTS due_date TIMESTAMP;
+                ALTER TABLE "{schema}".invoices ADD COLUMN IF NOT EXISTS amount_paid NUMERIC(12,2) DEFAULT 0;
+                ALTER TABLE "{schema}".invoices ADD COLUMN IF NOT EXISTS payment_status VARCHAR DEFAULT 'pending';
+
+                CREATE TABLE IF NOT EXISTS "{schema}".payments (
+                    id SERIAL PRIMARY KEY,
+                    payment_number VARCHAR NOT NULL,
+                    contact_id INTEGER,
+                    quote_id INTEGER,
+                    invoice_id INTEGER,
+                    payment_type VARCHAR DEFAULT 'payment',
+                    amount NUMERIC(12,2) NOT NULL,
+                    payment_method VARCHAR DEFAULT 'factus_pay',
+                    status VARCHAR DEFAULT 'confirmed',
+                    reference VARCHAR,
+                    notes TEXT,
+                    payment_date TIMESTAMP DEFAULT NOW(),
+                    created_at TIMESTAMP DEFAULT NOW()
+                );
+
+                CREATE TABLE IF NOT EXISTS "{schema}".payment_links (
+                    id SERIAL PRIMARY KEY,
+                    reference VARCHAR UNIQUE NOT NULL,
+                    provider VARCHAR DEFAULT 'factus_pay',
+                    contact_id INTEGER,
+                    quote_id INTEGER,
+                    invoice_id INTEGER,
+                    amount NUMERIC(12,2) NOT NULL,
+                    currency VARCHAR DEFAULT 'COP',
+                    description TEXT NOT NULL,
+                    payment_url TEXT NOT NULL,
+                    status VARCHAR DEFAULT 'pending',
+                    expires_at TIMESTAMP NOT NULL,
+                    paid_at TIMESTAMP,
+                    payment_id INTEGER,
+                    created_at TIMESTAMP DEFAULT NOW()
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_{schema}_payments_invoice ON "{schema}".payments(invoice_id);
+                CREATE INDEX IF NOT EXISTS idx_{schema}_payments_quote ON "{schema}".payments(quote_id);
+                CREATE INDEX IF NOT EXISTS idx_{schema}_payments_date ON "{schema}".payments(payment_date);
+                CREATE INDEX IF NOT EXISTS idx_{schema}_payment_links_ref ON "{schema}".payment_links(reference);
+                CREATE INDEX IF NOT EXISTS idx_{schema}_payment_links_status ON "{schema}".payment_links(status);
             '''))
         session.commit()
 

@@ -12,11 +12,14 @@ import Users from './pages/Users';
 import Profile from './pages/Profile';
 import Modules from './pages/Modules';
 import Quotes from './pages/Quotes';
+import Receivables from './pages/Receivables';
+import PublicPayment from './pages/PublicPayment';
 
 function App() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
+      <Route path="/pagar/:reference" element={<PublicPayment />} />
 
       <Route path="/" element={
         <AppLayout title="Dashboard">
@@ -37,8 +40,14 @@ function App() {
       } />
 
       <Route path="/invoices" element={
-        <AppLayout title="Facturas">
+        <AppLayout title="Facturas DIAN">
           <Invoices />
+        </AppLayout>
+      } />
+
+      <Route path="/receivables" element={
+        <AppLayout title="Cartera y Pagos">
+          <Receivables />
         </AppLayout>
       } />
 

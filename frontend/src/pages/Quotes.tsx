@@ -707,6 +707,14 @@ export default function Quotes() {
                                 <span>Editar</span>
                               </button>
 
+                              <Link
+                                to="/receivables?tab=advances"
+                                className="btn btn-secondary btn-sm"
+                                title="Registrar anticipo o link Factus Pay"
+                              >
+                                Anticipo
+                              </Link>
+
                               {q.status === 'draft' && (
                                 <button
                                   type="button"
