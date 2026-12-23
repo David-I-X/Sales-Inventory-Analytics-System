@@ -1,0 +1,4 @@
+# Dependencias pesadas opcionales para embeddings densos (PyTorch / Transformers).
+# Instalar solo en entornos con GPU o donde se requiera SentenceTransformer:
+# pip install -r requirements-nlp.txt
+sentence-transformers>=2.3.1

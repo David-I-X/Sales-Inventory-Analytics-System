@@ -4,7 +4,16 @@ __pycache__/
 *.pyo
 .pytest_cache/
 .coverage
+.env
+.env.*
 .env.production
+*.db
+*.sqlite3
+*.log
+*.md
+backups/
+test_e2e.py
+requirements-nlp.txt
 tests/
 .git
 .gitignore

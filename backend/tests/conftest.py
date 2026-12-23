@@ -17,8 +17,15 @@ Use: api.post(url, data=json.dumps({...}), headers={"Content-Type": "application
 """
 import json
 import uuid
+from typing import Any
 import pytest
-from playwright.sync_api import sync_playwright, APIRequestContext, Playwright
+
+try:
+    from playwright.sync_api import sync_playwright, APIRequestContext, Playwright
+except ImportError:
+    sync_playwright = None
+    APIRequestContext = Any
+    Playwright = Any
 
 BASE_URL = "http://127.0.0.1:8000"
 API_PREFIX = "/api/v1"
@@ -41,6 +48,8 @@ def _patch_json(ctx: APIRequestContext, path: str, payload: dict, **kwargs) -> "
 
 @pytest.fixture(scope="session")
 def playwright_instance():
+    if sync_playwright is None:
+        pytest.skip("Playwright no instalado; se omiten tests de integración HTTP")
     with sync_playwright() as p:
         yield p
 
