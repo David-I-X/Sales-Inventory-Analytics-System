@@ -95,9 +95,9 @@ def ensure_tenant_schema_tables(schema: str, session: Session):
             created_at TIMESTAMP DEFAULT NOW()
         );
 
-        ALTER TABLE "{schema}".invoices ADD COLUMN IF NOT EXISTS due_date TIMESTAMP;
-        ALTER TABLE "{schema}".invoices ADD COLUMN IF NOT EXISTS amount_paid NUMERIC(12,2) DEFAULT 0;
-        ALTER TABLE "{schema}".invoices ADD COLUMN IF NOT EXISTS payment_status VARCHAR DEFAULT 'pending';
+        ALTER TABLE IF EXISTS "{schema}".invoices ADD COLUMN IF NOT EXISTS due_date TIMESTAMP;
+        ALTER TABLE IF EXISTS "{schema}".invoices ADD COLUMN IF NOT EXISTS amount_paid NUMERIC(12,2) DEFAULT 0;
+        ALTER TABLE IF EXISTS "{schema}".invoices ADD COLUMN IF NOT EXISTS payment_status VARCHAR DEFAULT 'pending';
 
         CREATE TABLE IF NOT EXISTS "{schema}".quotes (
             id SERIAL PRIMARY KEY,
