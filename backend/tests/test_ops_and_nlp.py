@@ -135,3 +135,70 @@ class TestCICDWorkflowContract:
             "docker image prune -f",
         ):
             assert marker in wf, f"Falta {marker} en .github/workflows/deploy.yml"
+
+
+class TestMLFeatureEngineeringTimezones:
+    def test_extract_contact_features_handles_aware_and_naive_datetimes(self):
+        from datetime import datetime, timedelta, timezone
+        from types import SimpleNamespace
+        from unittest.mock import MagicMock
+        from app.ml.feature_engineering import FeatureExtractor
+
+        now_utc = datetime.now(timezone.utc)
+        contacts = [
+            SimpleNamespace(
+                id=1, name="Aware", phone="+573001111111", funnel_stage="lead",
+                lead_score=10, updated_at=now_utc - timedelta(days=2),
+            ),
+            SimpleNamespace(
+                id=2, name="Naive", phone="+573002222222", funnel_stage="lead",
+                lead_score=5, updated_at=(now_utc - timedelta(days=5)).replace(tzinfo=None),
+            ),
+            SimpleNamespace(
+                id=3, name="Missing", phone="+573003333333", funnel_stage="lead",
+                lead_score=0, updated_at=None,
+            ),
+        ]
+
+        session = MagicMock()
+        mock_contacts = MagicMock()
+        mock_contacts.all.return_value = contacts
+        mock_invoices = MagicMock()
+        mock_invoices.all.return_value = []
+        session.exec.side_effect = [mock_contacts, mock_invoices, mock_invoices, mock_invoices]
+
+        features = FeatureExtractor().extract_contact_features(session)
+        assert len(features) == 3
+        assert all(f["recency_days"] >= 0 for f in features)
+        assert features[2]["recency_days"] == 30
+
+    def test_extract_demand_features_handles_aware_and_naive_datetimes(self):
+        from datetime import datetime, timedelta, timezone
+        from types import SimpleNamespace
+        from unittest.mock import MagicMock
+        from app.ml.feature_engineering import FeatureExtractor
+
+        now_utc = datetime.now(timezone.utc)
+        invoices = [
+            SimpleNamespace(
+                dian_status="accepted",
+                issued_at=now_utc - timedelta(days=2),
+                line_items=[{"sku": "gps_1", "description": "GPS", "quantity": 3, "unit_price": 100.0}],
+            ),
+            SimpleNamespace(
+                dian_status="accepted",
+                issued_at=(now_utc - timedelta(days=3)).replace(tzinfo=None),
+                line_items=[{"sku": "gps_1", "description": "GPS", "quantity": 2, "unit_price": 100.0}],
+            ),
+        ]
+
+        session = MagicMock()
+        mock_invoices = MagicMock()
+        mock_invoices.all.return_value = invoices
+        session.exec.return_value = mock_invoices
+
+        features = FeatureExtractor().extract_demand_features(session)
+        assert len(features) == 1
+        assert features[0]["sku"] == "gps_1"
+        assert features[0]["sales_7d"] == 5
+        assert features[0]["sales_30d"] == 5

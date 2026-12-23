@@ -18,7 +18,7 @@ from app.services.ml_service import ml_orchestrator
 from app.ml.feature_engineering import FeatureExtractor
 from app.ml.lead_scoring import LeadScorer
 from app.ml.demand_forecast import DemandForecaster
-from datetime import datetime
+from datetime import datetime, timezone
 
 router = APIRouter()
 extractor = FeatureExtractor()
@@ -90,7 +90,7 @@ def get_lead_ranking(
     return LeadRankingResponse(
         total_leads_analyzed=len(contact_features),
         top_leads=lead_items,
-        generated_at=datetime.utcnow()
+        generated_at=datetime.now(timezone.utc)
     )
 
 @router.get("/forecast", response_model=DemandForecastResponse)
@@ -118,7 +118,7 @@ def get_demand_forecast(
     return DemandForecastResponse(
         forecast_horizon_days=14,
         predictions=forecast_items,
-        generated_at=datetime.utcnow()
+        generated_at=datetime.now(timezone.utc)
     )
 
 @router.post("/trigger", response_model=PipelineTriggerResponse)

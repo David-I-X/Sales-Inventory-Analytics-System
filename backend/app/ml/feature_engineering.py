@@ -8,8 +8,14 @@ from typing import Dict, Any, List
 from sqlmodel import Session, select
 from app.models.contact import Contact
 from app.models.invoice import Invoice
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 import math
+
+
+def _to_utc(dt: datetime) -> datetime:
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
 
 class FeatureExtractor:
     """
@@ -28,7 +34,7 @@ class FeatureExtractor:
         """
         contacts = session.exec(select(Contact)).all()
         features = []
-        now = datetime.utcnow()
+        now = datetime.now(timezone.utc)
         day_of_month = now.day
         is_payday = 1 if (13 <= day_of_month <= 16 or 28 <= day_of_month <= 31) else 0
 
@@ -38,7 +44,7 @@ class FeatureExtractor:
             total_spent = sum(float(inv.total) for inv in invoices if inv.dian_status == "accepted")
             invoice_count = len(invoices)
 
-            recency = (now - c.updated_at).days if c.updated_at else 30
+            recency = max(0, (now - _to_utc(c.updated_at)).days) if c.updated_at else 30
 
             features.append({
                 "contact_id": c.id,
@@ -65,12 +71,12 @@ class FeatureExtractor:
         invoices = session.exec(select(Invoice).where(Invoice.dian_status == "accepted")).all()
         sku_stats: Dict[str, Dict[str, Any]] = {}
 
-        now = datetime.utcnow()
+        now = datetime.now(timezone.utc)
         cutoff_30d = now - timedelta(days=30)
         cutoff_7d = now - timedelta(days=7)
 
         for inv in invoices:
-            inv_date = inv.issued_at or now
+            inv_date = _to_utc(inv.issued_at) if inv.issued_at else now
             items = inv.line_items or []
             for item in items:
                 sku = item.get("sku", "general_service")
