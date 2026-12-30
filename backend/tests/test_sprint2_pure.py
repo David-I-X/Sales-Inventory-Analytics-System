@@ -330,3 +330,93 @@ class TestSlice23ActionCenterAndDunning:
         assert "Constructora Andes" in msg
         assert "SETT-101" in msg
         assert "https://vertical-co.duckdns.org/pagar/FP-1" in msg
+
+
+class TestLocalFirstZeroBurnAiOps:
+    def test_parse_quote_handles_whatsapp_typos_with_rapidfuzz(self):
+        from app.services.ai_ops_service import parse_quote_request_to_items
+
+        catalog = [
+            {
+                "id": 1,
+                "sku": "CAM-IP-4MP",
+                "name": "Cámara IP 4MP Exterior",
+                "sale_price": 180000,
+                "unit_measure": "unidad",
+                "item_type": "product",
+            },
+            {
+                "id": 3,
+                "sku": "SERV-INST",
+                "name": "Instalación técnica CCTV",
+                "sale_price": 120000,
+                "unit_measure": "servicio",
+                "item_type": "service",
+            },
+        ]
+        # Errores ortográficos reales de WhatsApp ("camras", "instalasiones")
+        text = "Necesito 3 camras ip exterior y 2 instalasiones cctv"
+        result = parse_quote_request_to_items(text, catalog, tax_rate=0.19)
+        items = result["items"]
+        assert len(items) == 2
+
+        cam = next(i for i in items if i.get("sku") == "CAM-IP-4MP")
+        assert cam["quantity"] == 3
+        assert cam["matched_from_catalog"] is True
+
+        inst = next(i for i in items if i.get("sku") == "SERV-INST")
+        assert inst["quantity"] == 2
+        assert inst["matched_from_catalog"] is True
+
+    def test_media_hash_and_cache_deduplication(self):
+        from app.services.ai_ops_service import compute_media_hash
+
+        h1 = compute_media_hash(b"comprobante-bancolombia-123")
+        h2 = compute_media_hash(b"comprobante-bancolombia-123")
+        h3 = compute_media_hash(b"comprobante-nequi-456")
+
+        assert len(h1) == 64
+        assert h1 == h2
+        assert h1 != h3
+
+    def test_should_escalate_receipt_to_gemini_policy(self):
+        from app.services.ai_ops_service import should_escalate_receipt_to_gemini
+
+        # Caso 1: OCR local exitoso con monto y confianza suficiente -> NO escalar ($0)
+        good = {"amount": 950000.0, "confidence": 0.61}
+        assert should_escalate_receipt_to_gemini(good, "Bancolombia $950.000 Ref 12345") is False
+
+        # Caso 2: OCR local sin monto -> SÍ escalar
+        no_amount = {"amount": 0.0, "confidence": 0.25}
+        assert should_escalate_receipt_to_gemini(no_amount, "texto borroso sin cifras") is True
+
+        # Caso 3: OCR local vacío -> SÍ escalar
+        assert should_escalate_receipt_to_gemini({"amount": 0.0, "confidence": 0.0}, "") is True
+
+        # Caso 4: Baja confianza aunque haya número suelto -> SÍ escalar
+        low_conf = {"amount": 50000.0, "confidence": 0.43}
+        assert should_escalate_receipt_to_gemini(low_conf, "50.000") is True
+
+    def test_check_monthly_quota_enforces_limit(self):
+        from app.services.ai_ops_service import evaluate_monthly_quota
+
+        ok = evaluate_monthly_quota(used_calls=12, monthly_limit=50)
+        assert ok["allowed"] is True
+        assert ok["remaining"] == 38
+
+        blocked = evaluate_monthly_quota(used_calls=50, monthly_limit=50)
+        assert blocked["allowed"] is False
+        assert blocked["remaining"] == 0
+
+        zero_quota = evaluate_monthly_quota(used_calls=0, monthly_limit=0)
+        assert zero_quota["allowed"] is False
+        assert zero_quota["remaining"] == 0
+
+    def test_ai_ops_uses_single_external_provider_gemini_only(self):
+        src_path = ROOT_DIR / "backend" / "app" / "services" / "ai_ops_service.py"
+        src = src_path.read_text(encoding="utf-8")
+        assert "whisper-1" not in src
+        assert "groq" not in src.lower()
+        assert "api.openai.com" not in src
+        assert "GEMINI_MODEL" in src
+

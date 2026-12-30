@@ -15,6 +15,7 @@ import {
   IconAlertCircle,
   IconFileText,
   IconFlask,
+  IconPhoto,
 } from '@tabler/icons-react';
 import { api } from '../services/api';
 
@@ -83,6 +84,8 @@ interface ParsedQuoteItem {
 interface DraftQuoteAiResponse {
   transcript: string;
   transcript_provider: string;
+  engine_mode?: string;
+  quota?: { used: number; limit: number; remaining: number };
   parsed: {
     items: ParsedQuoteItem[];
     subtotal: number;
@@ -99,6 +102,10 @@ interface DraftQuoteAiResponse {
 
 interface ParseReceiptAiResponse {
   mode: string;
+  provider?: string;
+  used_external_api?: boolean;
+  raw_text?: string;
+  quota?: { used: number; limit: number; remaining: number };
   extracted: {
     amount: number;
     nit: string | null;
@@ -109,6 +116,42 @@ interface ParseReceiptAiResponse {
     confidence: number;
   };
   expense_id: number | null;
+}
+
+interface AiUsageSummary {
+  provider: string;
+  gemini_configured: boolean;
+  used_this_month: number;
+  monthly_limit: number;
+  remaining: number;
+  estimated_cost_usd: number;
+}
+
+interface BrowserSpeechRecognition {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  onresult: ((ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+  onerror: (() => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+}
+
+function getSpeechRecognitionCtor(): (new () => BrowserSpeechRecognition) | null {
+  const w = window as unknown as {
+    SpeechRecognition?: new () => BrowserSpeechRecognition;
+    webkitSpeechRecognition?: new () => BrowserSpeechRecognition;
+  };
+  return w.SpeechRecognition || w.webkitSpeechRecognition || null;
+}
+
+function engineLabel(provider?: string): string {
+  if (!provider || provider === 'local_deterministic' || provider === 'text') return 'Motor local $0';
+  if (provider === 'local_text') return 'Texto local $0';
+  if (provider === 'tesseract_local') return 'OCR local $0';
+  if (provider === 'cache') return 'Caché $0';
+  return `Gemini (${provider})`;
 }
 
 const formatCOP = (amount: number) =>
@@ -151,9 +194,17 @@ export default function Inbox() {
 
   const [showReceiptModal, setShowReceiptModal] = useState(false);
   const [receiptText, setReceiptText] = useState('');
+  const [receiptImageBase64, setReceiptImageBase64] = useState<string | null>(null);
+  const [receiptImageMimeType, setReceiptImageMimeType] = useState('image/jpeg');
+  const [receiptImageName, setReceiptImageName] = useState('');
   const [receiptMode, setReceiptMode] = useState<'payment_proof' | 'expense'>('payment_proof');
   const [receiptLoading, setReceiptLoading] = useState(false);
   const [receiptResult, setReceiptResult] = useState<ParseReceiptAiResponse | null>(null);
+
+  const [aiUsage, setAiUsage] = useState<AiUsageSummary | null>(null);
+  const [isDictating, setIsDictating] = useState(false);
+  const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
+  const speechSupported = useMemo(() => Boolean(getSpeechRecognitionCtor()), []);
 
   const [showSimModal, setShowSimModal] = useState(false);
   const [simText, setSimText] = useState('');
@@ -197,8 +248,18 @@ export default function Inbox() {
     }
   };
 
+  const fetchAiUsage = async () => {
+    try {
+      const res = await api.get<AiUsageSummary>('/crm/ai/usage');
+      setAiUsage(res);
+    } catch {
+      // Silencioso si no aplica
+    }
+  };
+
   useEffect(() => {
     fetchConversations(false);
+    fetchAiUsage();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -310,6 +371,45 @@ export default function Inbox() {
     reader.readAsDataURL(file);
   };
 
+  const toggleDictation = () => {
+    if (isDictating) {
+      recognitionRef.current?.stop();
+      setIsDictating(false);
+      return;
+    }
+    const Ctor = getSpeechRecognitionCtor();
+    if (!Ctor) return;
+    const rec = new Ctor();
+    rec.lang = 'es-CO';
+    rec.continuous = false;
+    rec.interimResults = false;
+    rec.onresult = (ev) => {
+      const chunk = ev.results?.[0]?.[0]?.transcript || '';
+      if (chunk) {
+        setQuoteText((prev) => (prev.trim() ? `${prev.trim()} ${chunk}` : chunk));
+      }
+    };
+    rec.onerror = () => setIsDictating(false);
+    rec.onend = () => setIsDictating(false);
+    recognitionRef.current = rec;
+    setIsDictating(true);
+    rec.start();
+  };
+
+  const handleReceiptImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setReceiptImageName(file.name);
+    setReceiptImageMimeType(file.type || 'image/jpeg');
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setReceiptImageBase64(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
   const runAiQuote = async (createQuote: boolean) => {
     if (!quoteText.trim() && !audioBase64) return;
     setAiQuoteLoading(true);
@@ -323,6 +423,9 @@ export default function Inbox() {
         create_quote: createQuote,
       });
       setAiQuoteResult(res);
+      if (res.quota) {
+        fetchAiUsage();
+      }
       if (createQuote && res.quote_number) {
         setFeedback({
           type: 'success',
@@ -341,16 +444,21 @@ export default function Inbox() {
   };
 
   const runAiReceipt = async (autoCreateExpense: boolean) => {
-    if (!receiptText.trim()) return;
+    if (!receiptText.trim() && !receiptImageBase64) return;
     setReceiptLoading(true);
     setFeedback(null);
     try {
       const res = await api.post<ParseReceiptAiResponse>('/crm/ai/parse-receipt', {
-        text: receiptText.trim(),
+        text: receiptText.trim() || undefined,
+        image_base64: !receiptText.trim() ? receiptImageBase64 : undefined,
+        image_mime_type: receiptImageMimeType,
         mode: receiptMode,
         auto_create_expense: autoCreateExpense,
       });
       setReceiptResult(res);
+      if (res.quota) {
+        fetchAiUsage();
+      }
       if (autoCreateExpense && res.expense_id) {
         setFeedback({
           type: 'success',
@@ -417,11 +525,21 @@ export default function Inbox() {
           {coexistenceEnabled && (
             <span className="badge badge-neutral">Coexistencia activa</span>
           )}
+          {aiUsage && (
+            <span
+              className="badge badge-neutral mono-num"
+              title={`Respaldo único: ${aiUsage.provider} (${aiUsage.gemini_configured ? 'configurado' : 'modo 100% local'})`}
+            >
+              IA ext: {aiUsage.used_this_month}/{aiUsage.monthly_limit} mes
+            </span>
+          )}
           <button
             type="button"
             className="btn btn-secondary btn-sm"
             onClick={() => {
               setReceiptText('');
+              setReceiptImageBase64(null);
+              setReceiptImageName('');
               setReceiptResult(null);
               setShowReceiptModal(true);
             }}
@@ -752,13 +870,20 @@ export default function Inbox() {
                   className="input !h-auto py-2 text-xs"
                 />
               </div>
-              <div>
-                <label className="input-label block mb-1.5">
-                  O sube una nota de voz (.ogg, .mp3, .wav)
-                </label>
+              <div className="flex flex-wrap items-center gap-2">
+                {speechSupported && (
+                  <button
+                    type="button"
+                    onClick={toggleDictation}
+                    className={`btn btn-sm ${isDictating ? 'btn-primary' : 'btn-secondary'}`}
+                  >
+                    <IconMicrophone size={14} />
+                    <span>{isDictating ? 'Detener dictado' : 'Dictar (Gratis)'}</span>
+                  </button>
+                )}
                 <label className="btn btn-secondary btn-sm cursor-pointer inline-flex">
                   <IconMicrophone size={14} />
-                  <span>{audioFileName || 'Seleccionar audio'}</span>
+                  <span>{audioFileName || 'Audio WhatsApp (Gemini)'}</span>
                   <input
                     type="file"
                     accept="audio/*"
@@ -770,11 +895,16 @@ export default function Inbox() {
 
               {aiQuoteResult && (
                 <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-3 space-y-3">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-semibold text-[var(--text-primary)]">
-                      Vista previa ({aiQuoteResult.parsed.matched_count} del catálogo,{' '}
-                      {aiQuoteResult.parsed.unmatched_count} por revisar)
-                    </span>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div className="flex items-center gap-2">
+                      <span className="font-semibold text-[var(--text-primary)]">
+                        Vista previa ({aiQuoteResult.parsed.matched_count} del catálogo,{' '}
+                        {aiQuoteResult.parsed.unmatched_count} por revisar)
+                      </span>
+                      <span className="badge badge-neutral text-[10px]">
+                        {engineLabel(aiQuoteResult.engine_mode || aiQuoteResult.transcript_provider)}
+                      </span>
+                    </div>
                     <span className="mono-num font-semibold text-[var(--text-primary)]">
                       Total: {formatCOP(aiQuoteResult.parsed.total)}
                     </span>
@@ -886,8 +1016,30 @@ export default function Inbox() {
                 />
               </div>
 
+              <div>
+                <label className="input-label block mb-1.5">
+                  O sube una foto del comprobante (OCR local gratis → Gemini solo si está borroso)
+                </label>
+                <label className="btn btn-secondary btn-sm cursor-pointer inline-flex">
+                  <IconPhoto size={14} />
+                  <span>{receiptImageName || 'Subir foto de comprobante'}</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleReceiptImageChange}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+
               {receiptResult && (
                 <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-3 text-xs space-y-1.5">
+                  <div className="flex justify-between items-center pb-1 border-b border-[var(--border-subtle)]">
+                    <span className="text-[var(--text-muted)]">Procesado con:</span>
+                    <span className={`badge text-[10px] ${receiptResult.used_external_api ? 'badge-warning' : 'badge-dian'}`}>
+                      {engineLabel(receiptResult.provider)}
+                    </span>
+                  </div>
                   <div className="flex justify-between">
                     <span className="text-[var(--text-muted)]">Monto detectado:</span>
                     <strong className="mono-num">
@@ -923,16 +1075,16 @@ export default function Inbox() {
               </button>
               <button
                 type="button"
-                disabled={receiptLoading || !receiptText.trim()}
+                disabled={receiptLoading || (!receiptText.trim() && !receiptImageBase64)}
                 onClick={() => runAiReceipt(false)}
                 className="btn btn-secondary"
               >
-                Extraer datos
+                {receiptLoading ? 'Analizando...' : 'Extraer datos'}
               </button>
               {receiptMode === 'expense' && (
                 <button
                   type="button"
-                  disabled={receiptLoading || !receiptText.trim()}
+                  disabled={receiptLoading || (!receiptText.trim() && !receiptImageBase64)}
                   onClick={() => runAiReceipt(true)}
                   className="btn btn-primary"
                 >

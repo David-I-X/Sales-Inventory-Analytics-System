@@ -135,6 +135,7 @@ DEFAULT_MODULE_SETTINGS: Dict[str, Dict[str, Any]] = {
         "coexistence_enabled": True,
         "coexistence_pause_minutes": 30,
         "ai_ops_enabled": True,
+        "ai_monthly_api_quota": 50,
         "auto_reply_enabled": True,
         "welcome_message": "Hola, gracias por comunicarte con nosotros. ¿En qué podemos ayudarte?",
     },

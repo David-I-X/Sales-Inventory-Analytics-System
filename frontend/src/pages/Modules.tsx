@@ -672,6 +672,21 @@ export default function Modules() {
                         />
                       </div>
                     </div>
+                    <div>
+                      <label className="input-label block mb-1.5">
+                        Cuota mensual IA externa (Gemini Flash-Lite — audios/fotos difíciles)
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        max={5000}
+                        className="input font-mono tabular-nums text-xs"
+                        value={Number(formSettings.ai_monthly_api_quota ?? 50)}
+                        onChange={(e) =>
+                          setSettingVal('ai_monthly_api_quota', Number(e.target.value))
+                        }
+                      />
+                    </div>
                     <div className="flex flex-wrap gap-4">
                       <label className="flex items-center gap-2 text-xs text-[var(--text-primary)] cursor-pointer">
                         <input

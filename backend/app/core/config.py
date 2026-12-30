@@ -45,9 +45,9 @@ class Settings(BaseSettings):
     META_APP_SECRET: str = ""
     META_GRAPH_API_VERSION: str = "v21.0"
 
-    # AI Providers (optional — deterministic fallback works offline)
+    # AI Provider (single optional fallback — local-first engine works offline at $0)
     GEMINI_API_KEY: str = ""
-    OPENAI_API_KEY: str = ""
+    GEMINI_MODEL: str = "gemini-2.5-flash-lite"
 
     # Domain, HTTPS & CORS
     APP_DOMAIN: str = ""

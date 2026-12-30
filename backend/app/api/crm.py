@@ -25,6 +25,7 @@ from app.core.tenant import (
     get_tenant_by_api_key_sync,
 )
 from app.models.accounting_entry import AccountingEntry
+from app.models.ai_usage import AiUsageLog
 from app.models.contact import Contact
 from app.models.invoice import Invoice
 from app.models.payment import PaymentLink
@@ -33,6 +34,9 @@ from app.models.quote import Quote
 from app.models.tenant import Tenant
 from app.models.whatsapp_message import WhatsAppMessageRecord
 from app.services.ai_ops_service import (
+    compute_media_hash,
+    evaluate_monthly_quota,
+    extract_receipt_from_image_bytes,
     parse_quote_request_to_items,
     parse_receipt_text,
     transcribe_audio_bytes,
@@ -253,11 +257,56 @@ class DraftQuoteAiRequest(BaseModel):
 
 
 class ParseReceiptAiRequest(BaseModel):
-    text: str
+    text: Optional[str] = None
+    image_base64: Optional[str] = None
+    image_mime_type: str = "image/jpeg"
     mode: str = "payment_proof"  # payment_proof | expense
     supplier_name: Optional[str] = None
     category: str = "Gastos Operativos"
     auto_create_expense: bool = False
+
+
+def _get_monthly_ai_usage_summary(session: Session, tenant: Tenant) -> Dict[str, Any]:
+    wa_cfg = get_merged_module_settings("crm_whatsapp", tenant.module_settings)
+    monthly_limit = int(wa_cfg.get("ai_monthly_api_quota", 50))
+    now = datetime.now(timezone.utc)
+    month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    logs = session.exec(select(AiUsageLog)).all()
+    used_external = 0
+    estimated_cost = 0.0
+    for log in logs:
+        created = ensure_utc(log.created_at)
+        if created and created >= month_start and str(log.provider or "").startswith("gemini"):
+            used_external += 1
+            estimated_cost += float(log.estimated_cost_usd or 0.0)
+    quota = evaluate_monthly_quota(used_external, monthly_limit)
+    return {
+        "provider": settings.GEMINI_MODEL,
+        "gemini_configured": bool((settings.GEMINI_API_KEY or "").strip()),
+        "used_this_month": quota["used"],
+        "monthly_limit": quota["limit"],
+        "remaining": quota["remaining"],
+        "allowed": quota["allowed"],
+        "estimated_cost_usd": round(estimated_cost, 6),
+    }
+
+
+def _find_cached_media_text(
+    session: Session,
+    media_hash: str,
+    operation: str,
+) -> Optional[str]:
+    rec = session.exec(
+        select(AiUsageLog)
+        .where(
+            AiUsageLog.media_hash == media_hash,
+            AiUsageLog.operation == operation,
+        )
+        .order_by(AiUsageLog.created_at.desc())
+    ).first()
+    if rec and rec.cached_text:
+        return rec.cached_text
+    return None
 
 
 class SendDunningRequest(BaseModel):
@@ -613,6 +662,16 @@ def simulate_inbound_or_echo(
 
 # ─── IA Operativa #1: Audio/Texto → Borrador de Cotización + Comprobantes ────
 
+@router.get("/ai/usage")
+def get_ai_usage(
+    tenant: Tenant = Depends(get_tenant_by_api_key),
+    session: Session = Depends(get_session),
+):
+    """Retorna consumo mensual y cuota disponible de la única API externa (Gemini)."""
+    _require_ai_ops_access(tenant)
+    return _get_monthly_ai_usage_summary(session, tenant)
+
+
 @router.post("/ai/draft-quote")
 async def ai_draft_quote(
     payload: DraftQuoteAiRequest,
@@ -621,12 +680,13 @@ async def ai_draft_quote(
 ):
     """
     Convierte una nota de voz o mensaje de WhatsApp en líneas de cotización emparejadas
-    contra el catálogo real del tenant. Si `create_quote=True`, crea el borrador real.
+    contra el catálogo real del tenant (rapidfuzz local $0 + caché SHA-256 + cuota Gemini).
     """
     _require_ai_ops_access(tenant)
 
     transcript = (payload.text or "").strip()
-    transcript_provider = "text"
+    transcript_provider = "local_deterministic"
+    usage_info = _get_monthly_ai_usage_summary(session, tenant)
 
     if not transcript and payload.audio_base64:
         try:
@@ -634,12 +694,40 @@ async def ai_draft_quote(
             if "," in raw_b64 and raw_b64.startswith("data:"):
                 raw_b64 = raw_b64.split(",", 1)[1]
             audio_bytes = base64.b64decode(raw_b64)
-            tr = await transcribe_audio_bytes(
-                audio_bytes=audio_bytes,
-                mime_type=payload.audio_mime_type or "audio/ogg",
-            )
-            transcript = tr["text"]
-            transcript_provider = tr["provider"]
+            media_hash = compute_media_hash(audio_bytes)
+            cached = _find_cached_media_text(session, media_hash, "audio_transcribe")
+            if cached:
+                transcript = cached
+                transcript_provider = "cache"
+            else:
+                if not usage_info["allowed"]:
+                    raise HTTPException(
+                        status_code=429,
+                        detail=(
+                            f"Cuota mensual de IA externa alcanzada ({usage_info['used_this_month']}/"
+                            f"{usage_info['monthly_limit']}). Usa el dictado por voz web gratis o pega el texto."
+                        ),
+                    )
+                tr = await transcribe_audio_bytes(
+                    audio_bytes=audio_bytes,
+                    mime_type=payload.audio_mime_type or "audio/ogg",
+                )
+                transcript = tr["text"]
+                transcript_provider = tr["provider"]
+                session.add(
+                    AiUsageLog(
+                        operation="audio_transcribe",
+                        media_hash=media_hash,
+                        provider=transcript_provider,
+                        cached_text=transcript,
+                        estimated_cost_usd=float(tr.get("estimated_cost_usd") or 0.0),
+                        created_at=datetime.now(timezone.utc),
+                    )
+                )
+                session.commit()
+                usage_info = _get_monthly_ai_usage_summary(session, tenant)
+        except HTTPException:
+            raise
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc))
         except Exception as exc:
@@ -713,6 +801,12 @@ async def ai_draft_quote(
     return {
         "transcript": transcript,
         "transcript_provider": transcript_provider,
+        "engine_mode": transcript_provider,
+        "quota": {
+            "used": usage_info["used_this_month"],
+            "limit": usage_info["monthly_limit"],
+            "remaining": usage_info["remaining"],
+        },
         "parsed": parsed,
         "quote_id": created_quote.id if created_quote else None,
         "quote_number": created_quote.quote_number if created_quote else None,
@@ -721,17 +815,68 @@ async def ai_draft_quote(
 
 
 @router.post("/ai/parse-receipt")
-def ai_parse_receipt(
+async def ai_parse_receipt(
     payload: ParseReceiptAiRequest,
     tenant: Tenant = Depends(get_tenant_by_api_key),
     session: Session = Depends(get_session),
 ):
     """
-    Extrae monto COP, NIT, referencia y método de pago desde texto de un comprobante/recibo.
-    Si `mode == "expense"` y `auto_create_expense=True`, crea un gasto desacoplado en Contabilidad.
+    Extrae monto COP, NIT, referencia y método desde texto o imagen de comprobante.
+    Cascada Local-First: texto local ($0) -> Tesseract OCR español ($0) -> Gemini Flash-Lite solo si hace falta.
     """
     _require_ai_ops_access(tenant)
-    extracted = parse_receipt_text(payload.text)
+    usage_info = _get_monthly_ai_usage_summary(session, tenant)
+    raw_text = (payload.text or "").strip()
+    provider = "local_text"
+    used_external_api = False
+
+    if raw_text:
+        extracted = parse_receipt_text(raw_text)
+    elif payload.image_base64:
+        try:
+            raw_b64 = payload.image_base64
+            if "," in raw_b64 and raw_b64.startswith("data:"):
+                raw_b64 = raw_b64.split(",", 1)[1]
+            image_bytes = base64.b64decode(raw_b64)
+            media_hash = compute_media_hash(image_bytes)
+            cached = _find_cached_media_text(session, media_hash, "receipt_vision")
+            if cached:
+                raw_text = cached
+                extracted = parse_receipt_text(cached)
+                provider = "cache"
+            else:
+                ocr_res = await extract_receipt_from_image_bytes(
+                    image_bytes=image_bytes,
+                    mime_type=payload.image_mime_type or "image/jpeg",
+                    allow_gemini=bool(usage_info["allowed"]),
+                )
+                raw_text = ocr_res["raw_text"]
+                extracted = ocr_res["extracted"]
+                provider = ocr_res["provider"]
+                used_external_api = bool(ocr_res["used_external_api"])
+                if raw_text:
+                    session.add(
+                        AiUsageLog(
+                            operation="receipt_vision",
+                            media_hash=media_hash,
+                            provider=provider,
+                            cached_text=raw_text,
+                            estimated_cost_usd=float(ocr_res.get("estimated_cost_usd") or 0.0),
+                            created_at=datetime.now(timezone.utc),
+                        )
+                    )
+                    session.commit()
+                    usage_info = _get_monthly_ai_usage_summary(session, tenant)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=f"Imagen inválida: {str(exc)[:180]}")
+    else:
+        raise HTTPException(
+            status_code=400,
+            detail="Envía el texto o una imagen en base64 del comprobante para analizar.",
+        )
+
     if payload.supplier_name and not extracted.get("supplier_name"):
         extracted["supplier_name"] = payload.supplier_name.strip()
 
@@ -760,8 +905,16 @@ def ai_parse_receipt(
 
     return {
         "mode": payload.mode,
+        "provider": provider,
+        "used_external_api": used_external_api,
+        "raw_text": raw_text[:600],
         "extracted": extracted,
         "expense_id": expense_id,
+        "quota": {
+            "used": usage_info["used_this_month"],
+            "limit": usage_info["monthly_limit"],
+            "remaining": usage_info["remaining"],
+        },
     }
 
 

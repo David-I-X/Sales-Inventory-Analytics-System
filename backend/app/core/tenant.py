@@ -199,6 +199,19 @@ def ensure_tenant_schema_tables(schema: str, session: Session):
         CREATE INDEX IF NOT EXISTS idx_{schema}_wa_messages_contact ON "{schema}".whatsapp_messages(contact_id);
         CREATE INDEX IF NOT EXISTS idx_{schema}_wa_messages_phone ON "{schema}".whatsapp_messages(phone_number);
         CREATE INDEX IF NOT EXISTS idx_{schema}_wa_messages_meta_id ON "{schema}".whatsapp_messages(meta_message_id);
+
+        CREATE TABLE IF NOT EXISTS "{schema}".ai_usage_logs (
+            id SERIAL PRIMARY KEY,
+            operation VARCHAR NOT NULL,
+            media_hash VARCHAR NOT NULL,
+            provider VARCHAR DEFAULT 'tesseract_local',
+            cached_text TEXT,
+            estimated_cost_usd DOUBLE PRECISION DEFAULT 0,
+            created_at TIMESTAMP DEFAULT NOW()
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_{schema}_ai_usage_hash ON "{schema}".ai_usage_logs(media_hash);
+        CREATE INDEX IF NOT EXISTS idx_{schema}_ai_usage_created ON "{schema}".ai_usage_logs(created_at);
     '''))
     session.commit()
     _verified_schemas.add(schema)
