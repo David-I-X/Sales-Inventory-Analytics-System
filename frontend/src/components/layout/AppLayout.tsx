@@ -20,7 +20,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ title, children }) => {
       >
         {mobileMenuOpen && (
           <div
-            className="fixed inset-0 z-30 bg-black/40 md:hidden"
+            className="fixed inset-0 z-40 bg-black/40 md:hidden"
             onClick={() => setMobileMenuOpen(false)}
             aria-hidden="true"
           />

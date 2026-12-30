@@ -335,7 +335,7 @@ export default function Dashboard() {
           </p>
         </div>
 
-        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full lg:w-auto">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap lg:flex-nowrap items-center gap-2 w-full lg:w-auto shrink-0">
           {hasModule('crm_whatsapp') ? (
             <Link to="/inbox" className="btn btn-primary">
               <IconBrandWhatsapp size={15} />
@@ -536,14 +536,14 @@ export default function Dashboard() {
             <span className="mono-num font-semibold" style={{ color: 'var(--status-success-text)' }}>
               {accountingDash?.income_count ?? invoicesCount}
             </span>
-            <span>facturas registradas</span>
+            <span>facturas este mes</span>
           </div>
         </div>
 
         <div className="stat-card">
           <div className="flex items-center justify-between gap-2">
             <span className="stat-label">Utilidad Neta</span>
-            <span className="badge badge-neutral mono-num hidden sm:inline-flex">
+            <span className="badge badge-neutral mono-num hidden sm:inline-flex font-mono tabular-nums">
               Margen {netMarginPct}%
             </span>
           </div>
@@ -671,7 +671,7 @@ export default function Dashboard() {
                       <td className="font-medium">
                         {contactsMap[inv.contact_id] || `Contacto #${inv.contact_id}`}
                       </td>
-                      <td className="hidden sm:table-cell mono-num text-xs text-[var(--text-secondary)]">
+                      <td className="hidden sm:table-cell font-mono tabular-nums text-xs text-[var(--text-secondary)]">
                         {new Date(inv.issued_at).toLocaleDateString('es-CO')}
                       </td>
                       <td>{getDianBadge(inv.dian_status)}</td>

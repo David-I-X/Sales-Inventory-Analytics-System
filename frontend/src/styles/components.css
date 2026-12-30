@@ -599,6 +599,8 @@ select.input {
     top: 0;
     left: 0;
     bottom: 0;
+    z-index: 50;
+    background-color: var(--bg-surface);
     transform: translateX(-100%);
   }
   .sidebar.sidebar-mobile-open {
@@ -782,7 +784,7 @@ select.input {
 .avatar {
   width: 32px;
   height: 32px;
-  border-radius: var(--radius-md);
+  border-radius: 9999px;
   background-color: var(--bg-subtle);
   border: 1px solid var(--border-strong);
   display: flex;

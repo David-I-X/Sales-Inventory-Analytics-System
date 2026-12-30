@@ -105,7 +105,9 @@ def evaluate_action_center(
 
         contact_id = getattr(inv, "contact_id", None)
         contact_info = contacts_map.get(contact_id or -1, {})
-        contact_name = contact_info.get("name") or f"Cliente #{contact_id or '—'}"
+        contact_name = contact_info.get("name") or (
+            f"Cliente #{contact_id}" if contact_id else "Cliente por asignar"
+        )
         contact_phone = contact_info.get("phone")
         delta_days = (due_dt.date() - ref_now.date()).days
 
@@ -189,7 +191,9 @@ def evaluate_action_center(
 
         contact_id = getattr(qt, "contact_id", None)
         contact_info = contacts_map.get(contact_id or -1, {})
-        contact_name = contact_info.get("name") or f"Cliente #{contact_id or '—'}"
+        contact_name = contact_info.get("name") or (
+            f"Cliente #{contact_id}" if contact_id else "Cliente por asignar"
+        )
         contact_phone = contact_info.get("phone")
         token = getattr(qt, "approval_token", None)
         approval_url = f"{base_url}/aprobar/{token}" if (token and base_url) else (f"/aprobar/{token}" if token else None)
