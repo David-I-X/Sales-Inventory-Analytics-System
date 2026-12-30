@@ -67,7 +67,13 @@ export const Header: React.FC<HeaderProps> = ({ title, onOpenMobileMenu }) => {
               {user?.full_name || 'Usuario'}
             </span>
             <span className="text-[11px] font-mono text-[var(--text-muted)]">
-              {user?.role === 'admin' ? 'Admin' : 'Visualizador'}
+              {user?.role === 'admin'
+                ? 'Admin'
+                : user?.role === 'accountant'
+                ? 'Contador'
+                : user?.role === 'operator'
+                ? 'Operador'
+                : 'Visualizador'}
             </span>
           </div>
           <Link to="/profile" className="avatar hover:opacity-90 transition-opacity" title={user?.full_name || user?.email}>

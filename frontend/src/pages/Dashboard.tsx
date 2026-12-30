@@ -19,7 +19,19 @@ import {
   IconShoppingCart,
   IconBrandWhatsapp,
   IconBolt,
+  IconFileText,
+  IconCash,
+  IconFileInvoice,
+  IconReceipt2,
+  IconShieldCheck,
+  IconApps,
 } from '@tabler/icons-react';
+
+interface LeadRankingApiResponse {
+  total_leads_analyzed: number;
+  top_leads: LeadScoreItem[];
+  generated_at: string;
+}
 
 interface ActionCenterItem {
   id: string;
@@ -53,10 +65,17 @@ interface ActionCenterResponse {
   actions: ActionCenterItem[];
 }
 
-interface LeadRankingApiResponse {
-  total_leads_analyzed: number;
-  top_leads: LeadScoreItem[];
-  generated_at: string;
+interface ReceivablesSummaryMini {
+  total_pending?: number;
+  overdue_amount?: number;
+  overdue_count?: number;
+}
+
+interface FiscalSummaryMini {
+  credit_notes?: { count: number };
+  support_documents?: { count: number };
+  radian_received?: { count: number };
+  payroll?: { count: number };
 }
 
 export default function Dashboard() {
@@ -67,6 +86,8 @@ export default function Dashboard() {
   const [invoicesCount, setInvoicesCount] = useState<number>(0);
   const [accountingDash, setAccountingDash] = useState<AccountingDashboard | null>(null);
   const [inventoryDash, setInventoryDash] = useState<InventoryDashboard | null>(null);
+  const [receivablesSummary, setReceivablesSummary] = useState<ReceivablesSummaryMini | null>(null);
+  const [fiscalSummary, setFiscalSummary] = useState<FiscalSummaryMini | null>(null);
   const [actionCenter, setActionCenter] = useState<ActionCenterResponse | null>(null);
   const [dunningBusyId, setDunningBusyId] = useState<number | null>(null);
   const [dunningFeedback, setDunningFeedback] = useState<string>('');
@@ -76,25 +97,49 @@ export default function Dashboard() {
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string>('');
 
+  const showMlBlock = hasModule('ml_leads') || hasModule('ml_inventory');
+  const showInventory = hasModule('inventory');
+
   useEffect(() => {
     const fetchDashboardData = async () => {
       setIsLoading(true);
       setError('');
       try {
-        const [contactsData, invoicesData, alertsData, leadsRes, accData, invData, actionData] =
-          await Promise.all([
-            api.get<Contact[]>('/contacts').catch(() => []),
-            api.get<Invoice[]>('/dian/invoices').catch(() => []),
-            api.get<MlAlert[]>('/ml/alerts?is_read=false').catch(() => []),
-            api
-              .get<LeadRankingApiResponse | LeadScoreItem[]>('/ml/leads/ranking')
-              .catch(() => null),
-            api.get<AccountingDashboard>('/accounting/dashboard').catch(() => null),
-            api.get<InventoryDashboard>('/inventory/dashboard').catch(() => null),
-            api.get<ActionCenterResponse>('/crm/action-center').catch(() => null),
-          ]);
+        const [
+          contactsData,
+          invoicesData,
+          accData,
+          invData,
+          actionData,
+          recData,
+          fisData,
+          alertsData,
+          leadsRes,
+        ] = await Promise.all([
+          api.get<Contact[]>('/contacts').catch(() => []),
+          api.get<Invoice[]>('/dian/invoices').catch(() => []),
+          api.get<AccountingDashboard>('/accounting/dashboard').catch(() => null),
+          showInventory
+            ? api.get<InventoryDashboard>('/inventory/dashboard').catch(() => null)
+            : Promise.resolve(null),
+          api.get<ActionCenterResponse>('/crm/action-center').catch(() => null),
+          api.get<ReceivablesSummaryMini>('/payments/receivables/summary').catch(() => null),
+          hasModule('dian_invoicing')
+            ? api.get<FiscalSummaryMini>('/fiscal/summary').catch(() => null)
+            : Promise.resolve(null),
+          showMlBlock
+            ? api.get<MlAlert[]>('/ml/alerts?is_read=false').catch(() => [])
+            : Promise.resolve([]),
+          showMlBlock
+            ? api
+                .get<LeadRankingApiResponse | LeadScoreItem[]>('/ml/leads/ranking')
+                .catch(() => null)
+            : Promise.resolve(null),
+        ]);
 
         setActionCenter(actionData);
+        setReceivablesSummary(recData);
+        setFiscalSummary(fisData);
 
         const contactLookup: Record<number, string> = {};
         if (Array.isArray(contactsData)) {
@@ -131,7 +176,7 @@ export default function Dashboard() {
           setRecentAlerts(alertsData.slice(0, 4));
         }
       } catch (err) {
-        setError('Error al cargar los datos del dashboard.');
+        setError('Error al cargar los datos del panel de hoy.');
         console.error(err);
       } finally {
         setIsLoading(false);
@@ -139,7 +184,8 @@ export default function Dashboard() {
     };
 
     fetchDashboardData();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showInventory, showMlBlock]);
 
   const handleSendDunning = async (item: ActionCenterItem) => {
     if (item.entity_type !== 'invoice') return;
@@ -171,19 +217,27 @@ export default function Dashboard() {
     }
   };
 
-  const formatCOP = (amount: number) => {
-    return new Intl.NumberFormat('es-CO', {
+  const formatCOP = (amount: number) =>
+    new Intl.NumberFormat('es-CO', {
       style: 'currency',
       currency: 'COP',
       maximumFractionDigits: 0,
-    }).format(amount);
-  };
+    }).format(Number(amount) || 0);
 
   const monthIncome = accountingDash?.month_income ?? 0;
-  const monthExpenses = accountingDash?.month_expenses ?? 0;
   const monthNetProfit = accountingDash?.month_net_profit ?? 0;
   const netMarginPct =
     monthIncome > 0 ? ((monthNetProfit / monthIncome) * 100).toFixed(1).replace('.', ',') : '0,0';
+
+  const totalPendingReceivable =
+    receivablesSummary?.total_pending ?? (actionCenter?.overdue_cop ?? 0) + (actionCenter?.due_soon_cop ?? 0);
+  const overdueCount = receivablesSummary?.overdue_count ?? actionCenter?.counts.overdue ?? 0;
+
+  const fiscalDocsTotal =
+    (fiscalSummary?.credit_notes?.count ?? 0) +
+    (fiscalSummary?.support_documents?.count ?? 0) +
+    (fiscalSummary?.radian_received?.count ?? 0) +
+    (fiscalSummary?.payroll?.count ?? 0);
 
   const chartSeries = useMemo(() => {
     const flow = accountingDash?.daily_cash_flow ?? [];
@@ -217,7 +271,7 @@ export default function Dashboard() {
 
   const getDianBadge = (status: string) => {
     const normalized = status.toLowerCase();
-    if (normalized === 'validated' || normalized === 'validada' || normalized === 'approved') {
+    if (normalized === 'validated' || normalized === 'validada' || normalized === 'approved' || normalized === 'accepted') {
       return (
         <span className="badge badge-dian">
           <IconCheck size={12} stroke={2.4} />
@@ -253,11 +307,8 @@ export default function Dashboard() {
   if (isLoading) {
     return (
       <div className="py-20 text-center text-[var(--text-secondary)] flex flex-col items-center justify-center gap-3">
-        <div
-          className="animate-spin w-8 h-8 border-2 border-t-transparent rounded-full"
-          style={{ borderColor: 'var(--brand-primary)', borderTopColor: 'transparent' }}
-        />
-        <p className="font-medium text-[13px]">Cargando Dashboard Ejecutivo...</p>
+        <div className="animate-spin w-8 h-8 border-2 rounded-full spinner-brand" />
+        <p className="font-medium text-[13px]">Cargando tu centro de acción diario...</p>
       </div>
     );
   }
@@ -273,119 +324,54 @@ export default function Dashboard() {
         </div>
       )}
 
-      {/* Encabezado de Vista */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-3">
+      {/* Encabezado Action-First + Acciones Rápidas (1 clic) */}
+      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-end gap-3.5">
         <div>
           <h1 className="text-[22px] font-bold tracking-[-0.025em] text-[var(--text-primary)] leading-tight">
-            Dashboard Ejecutivo
+            Hoy en tu negocio
           </h1>
           <p className="text-[13px] text-[var(--text-secondary)] mt-1">
-            Visibilidad operativa de facturación electrónica DIAN, bodega y proyecciones de demanda.
+            Tu centro de acción diario: conversaciones, cotizaciones, cartera por cobrar y cumplimiento DIAN.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
-          {hasModule('ml_leads') && topLead && (
-            <Link
-              to="/ml"
-              className="badge badge-ml py-1.5 px-2.5 text-xs w-full sm:w-auto justify-between sm:justify-start"
-            >
-              <span className="inline-flex items-center gap-1.5">
-                <IconSparkles size={13} />
-                <span>
-                  Lead Top: <strong>{topLead.name}</strong>
-                </span>
-              </span>
-              <span className="mono-num font-semibold ml-1.5">
-                {String(topLead.probability_percentage).replace('%', '')}%
-              </span>
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full lg:w-auto">
+          {hasModule('crm_whatsapp') ? (
+            <Link to="/inbox" className="btn btn-primary">
+              <IconBrandWhatsapp size={15} />
+              <span>WhatsApp + IA</span>
+            </Link>
+          ) : (
+            <Link to="/quotes" className="btn btn-primary">
+              <IconFileText size={15} />
+              <span>Nueva Cotización</span>
             </Link>
           )}
-          <div className="px-2.5 py-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs text-[var(--text-secondary)] hidden sm:inline-flex items-center gap-1.5">
-            <span>Periodo:</span>
-            <strong className="text-[var(--text-primary)] capitalize">
-              {accountingDash?.current_month || 'Mes actual'}
-            </strong>
-          </div>
+
+          {hasModule('quotes') && hasModule('crm_whatsapp') && (
+            <Link to="/quotes" className="btn btn-secondary">
+              <IconFileText size={15} />
+              <span>Cotizaciones</span>
+            </Link>
+          )}
+
+          <Link to="/receivables" className="btn btn-secondary">
+            <IconCash size={15} />
+            <span>Cobrar Cartera</span>
+          </Link>
+
+          {hasModule('dian_invoicing') && (
+            <Link to="/invoices" className="btn btn-secondary">
+              <IconFileInvoice size={15} />
+              <span>Facturar DIAN</span>
+            </Link>
+          )}
         </div>
       </div>
 
       {/* =========================================================================
-         BLOQUE 1: KPI STRIP (4 Tarjetas 1px Zinc + Mono Tabular)
+         BLOQUE 1 (PROTAGONISTA): CENTRO DE ACCIONES DE HOY
          ========================================================================= */}
-      <section className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div className="stat-card">
-          <div className="flex items-center justify-between gap-2">
-            <span className="stat-label">Ingresos Facturados</span>
-            <span className="badge badge-dian hidden sm:inline-flex">DIAN al día</span>
-          </div>
-          <div className="stat-value">{formatCOP(monthIncome)}</div>
-          <div className="text-[11.5px] text-[var(--text-muted)] flex items-center gap-1.5">
-            <span className="mono-num font-semibold" style={{ color: 'var(--status-success-text)' }}>
-              {accountingDash?.income_count ?? invoicesCount}
-            </span>
-            <span>facturas registradas</span>
-          </div>
-        </div>
-
-        <div className="stat-card">
-          <div className="flex items-center justify-between gap-2">
-            <span className="stat-label">Gastos Operativos</span>
-          </div>
-          <div className="stat-value">{formatCOP(monthExpenses)}</div>
-          <div className="text-[11.5px] text-[var(--text-muted)] flex items-center gap-1.5">
-            <span className="mono-num font-semibold text-[var(--text-secondary)]">
-              {accountingDash?.expense_count ?? 0}
-            </span>
-            <span>compras y egresos</span>
-          </div>
-        </div>
-
-        <div className="stat-card">
-          <div className="flex items-center justify-between gap-2">
-            <span className="stat-label">Utilidad Neta</span>
-            <span className="badge badge-neutral mono-num hidden sm:inline-flex">
-              Margen {netMarginPct}%
-            </span>
-          </div>
-          <div className="stat-value">{formatCOP(monthNetProfit)}</div>
-          <div className="text-[11.5px] text-[var(--text-muted)]">
-            <span
-              className="font-medium"
-              style={{
-                color:
-                  accountingDash?.is_profitable !== false
-                    ? 'var(--status-success-text)'
-                    : 'var(--status-danger-text)',
-              }}
-            >
-              {accountingDash?.is_profitable !== false ? 'Flujo positivo' : 'Déficit operativo'}
-            </span>
-          </div>
-        </div>
-
-        <div className="stat-card">
-          <div className="flex items-center justify-between gap-2">
-            <span className="stat-label">Valor en Bodega</span>
-            {(inventoryDash?.low_stock_count ?? 0) > 0 ? (
-              <span className="badge badge-warning hidden sm:inline-flex mono-num">
-                {inventoryDash?.low_stock_count} stock bajo
-              </span>
-            ) : (
-              <span className="badge badge-neutral hidden sm:inline-flex">Óptimo</span>
-            )}
-          </div>
-          <div className="stat-value">{formatCOP(inventoryDash?.total_inventory_value ?? 0)}</div>
-          <div className="text-[11.5px] text-[var(--text-muted)] mono-num">
-            <strong className="text-[var(--text-primary)]">
-              {inventoryDash?.total_products ?? 0} SKUs
-            </strong>{' '}
-            · {inventoryDash?.total_units_in_stock ?? 0} unids
-          </div>
-        </div>
-      </section>
-
-      {/* Centro de Acciones de Hoy (Cobranza & Cotizaciones Quietas) */}
       {actionCenter && (
         <section className="card">
           <div className="card-header flex-wrap gap-3">
@@ -400,22 +386,25 @@ export default function Dashboard() {
                 </span>
               </div>
               <p className="text-[12px] text-[var(--text-muted)] mt-0.5">
-                Acciones directas para recuperar cartera y destrabar cotizaciones sin esperar reportes.
+                Recupera cartera y destraba cotizaciones sin esperar reportes mensuales.
               </p>
             </div>
+
             <div className="flex flex-wrap items-center gap-3">
               <div className="text-right">
                 <div className="text-[10.5px] uppercase tracking-wide text-[var(--text-muted)]">
                   Plata en juego hoy
                 </div>
-                <div className="mono-num text-[18px] font-bold text-[var(--text-primary)]">
+                <div className="mono-num text-[20px] font-bold text-[var(--text-primary)]">
                   {formatCOP(actionCenter.money_at_stake_cop)}
                 </div>
               </div>
-              <Link to="/inbox" className="btn btn-secondary btn-sm">
-                <IconBrandWhatsapp size={14} />
-                <span>Abrir Bandeja</span>
-              </Link>
+              {hasModule('crm_whatsapp') && (
+                <Link to="/inbox" className="btn btn-secondary btn-sm">
+                  <IconBrandWhatsapp size={14} />
+                  <span>Abrir Bandeja</span>
+                </Link>
+              )}
             </div>
           </div>
 
@@ -425,7 +414,7 @@ export default function Dashboard() {
             </div>
           )}
 
-          <div className="px-4 py-3 grid grid-cols-3 gap-3 border-b border-[var(--border-subtle)] text-xs">
+          <div className="px-4 py-2.5 grid grid-cols-1 sm:grid-cols-3 gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs">
             <div>
               <span className="text-[var(--text-muted)]">Cartera vencida: </span>
               <strong className="mono-num" style={{ color: 'var(--status-danger-text)' }}>
@@ -452,36 +441,34 @@ export default function Dashboard() {
           <div className="divide-y divide-[var(--border-subtle)]">
             {actionCenter.actions.length === 0 ? (
               <div className="px-4 py-6 text-center text-xs text-[var(--text-muted)]">
-                ¡Excelente! No tienes facturas vencidas ni cotizaciones quietas hoy.
+                ¡Al día! No tienes facturas vencidas ni cotizaciones quietas pendientes hoy.
               </div>
             ) : (
-              actionCenter.actions.slice(0, 5).map((item) => (
+              actionCenter.actions.slice(0, 4).map((item) => (
                 <div
                   key={item.id}
                   className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
                 >
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span
-                        className={`badge ${
-                          item.action_type === 'overdue_invoice'
-                            ? 'badge-danger'
-                            : item.action_type === 'stalled_quote'
-                            ? 'badge-warning'
-                            : 'badge-neutral'
-                        }`}
-                      >
-                        {item.label}
-                      </span>
-                      <span className="mono-num text-xs font-semibold text-[var(--text-primary)]">
-                        {item.document_number}
-                      </span>
-                      <span className="text-xs text-[var(--text-secondary)] truncate">
-                        {item.contact_name}
-                      </span>
-                    </div>
+                  <div className="min-w-0 flex flex-wrap items-center gap-2">
+                    <span
+                      className={`badge ${
+                        item.action_type === 'overdue_invoice'
+                          ? 'badge-danger'
+                          : item.action_type === 'stalled_quote'
+                          ? 'badge-warning'
+                          : 'badge-neutral'
+                      }`}
+                    >
+                      {item.label}
+                    </span>
+                    <span className="mono-num text-xs font-semibold text-[var(--text-primary)]">
+                      {item.document_number}
+                    </span>
+                    <span className="text-xs text-[var(--text-secondary)] truncate">
+                      {item.contact_name}
+                    </span>
                   </div>
-                  <div className="flex items-center gap-2.5 shrink-0">
+                  <div className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0">
                     <span className="mono-num text-[13px] font-semibold text-[var(--text-primary)]">
                       {formatCOP(item.amount_cop)}
                     </span>
@@ -518,8 +505,105 @@ export default function Dashboard() {
         </section>
       )}
 
-      {/* Low Stock Operational Banner */}
-      {inventoryDash && inventoryDash.low_stock_items.length > 0 && (
+      {/* =========================================================================
+         BLOQUE 2: KPI STRIP ADAPTATIVO (Sin ruido "$0 Bodega" para servicios)
+         ========================================================================= */}
+      <section className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div className="stat-card">
+          <div className="flex items-center justify-between gap-2">
+            <span className="stat-label">Plata por Cobrar</span>
+            {overdueCount > 0 ? (
+              <span className="badge badge-danger hidden sm:inline-flex mono-num">
+                {overdueCount} vencida{overdueCount > 1 ? 's' : ''}
+              </span>
+            ) : (
+              <span className="badge badge-dian hidden sm:inline-flex">Al día</span>
+            )}
+          </div>
+          <div className="stat-value mono-num">{formatCOP(totalPendingReceivable)}</div>
+          <div className="text-[11.5px] text-[var(--text-muted)]">
+            Saldo neto en cartera activa
+          </div>
+        </div>
+
+        <div className="stat-card">
+          <div className="flex items-center justify-between gap-2">
+            <span className="stat-label">Ingresos Facturados</span>
+            <span className="badge badge-dian hidden sm:inline-flex">DIAN al día</span>
+          </div>
+          <div className="stat-value mono-num">{formatCOP(monthIncome)}</div>
+          <div className="text-[11.5px] text-[var(--text-muted)] flex items-center gap-1.5">
+            <span className="mono-num font-semibold" style={{ color: 'var(--status-success-text)' }}>
+              {accountingDash?.income_count ?? invoicesCount}
+            </span>
+            <span>facturas registradas</span>
+          </div>
+        </div>
+
+        <div className="stat-card">
+          <div className="flex items-center justify-between gap-2">
+            <span className="stat-label">Utilidad Neta</span>
+            <span className="badge badge-neutral mono-num hidden sm:inline-flex">
+              Margen {netMarginPct}%
+            </span>
+          </div>
+          <div className="stat-value mono-num">{formatCOP(monthNetProfit)}</div>
+          <div className="text-[11.5px] text-[var(--text-muted)]">
+            <span
+              className="font-medium"
+              style={{
+                color:
+                  accountingDash?.is_profitable !== false
+                    ? 'var(--status-success-text)'
+                    : 'var(--status-danger-text)',
+              }}
+            >
+              {accountingDash?.is_profitable !== false ? 'Flujo positivo' : 'Déficit operativo'}
+            </span>
+          </div>
+        </div>
+
+        {showInventory ? (
+          <div className="stat-card">
+            <div className="flex items-center justify-between gap-2">
+              <span className="stat-label">Valor en Bodega</span>
+              {(inventoryDash?.low_stock_count ?? 0) > 0 ? (
+                <span className="badge badge-warning hidden sm:inline-flex mono-num">
+                  {inventoryDash?.low_stock_count} stock bajo
+                </span>
+              ) : (
+                <span className="badge badge-neutral hidden sm:inline-flex">Óptimo</span>
+              )}
+            </div>
+            <div className="stat-value mono-num">
+              {formatCOP(inventoryDash?.total_inventory_value ?? 0)}
+            </div>
+            <div className="text-[11.5px] text-[var(--text-muted)] mono-num">
+              <strong className="text-[var(--text-primary)]">
+                {inventoryDash?.total_products ?? 0} SKUs
+              </strong>{' '}
+              · {inventoryDash?.total_units_in_stock ?? 0} unids
+            </div>
+          </div>
+        ) : (
+          <div className="stat-card">
+            <div className="flex items-center justify-between gap-2">
+              <span className="stat-label">Operación Fiscal V2</span>
+              <span className="badge badge-neutral hidden sm:inline-flex">Factus V2</span>
+            </div>
+            <div className="stat-value mono-num">{fiscalDocsTotal} docs</div>
+            <div className="text-[11.5px] text-[var(--text-muted)] mono-num">
+              {fiscalSummary?.credit_notes?.count ?? 0} NC ·{' '}
+              {fiscalSummary?.support_documents?.count ?? 0} DSE ·{' '}
+              {fiscalSummary?.radian_received?.count ?? 0} RADIAN ·{' '}
+              {fiscalSummary?.payroll?.count ?? 0} Nómina
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* Low Stock Operational Banner (solo si inventario está activo) */}
+      {showInventory && inventoryDash && inventoryDash.low_stock_items.length > 0 && (
         <div className="alert-banner alert-banner-warning">
           <div className="flex items-center gap-2.5 text-xs font-medium text-[var(--text-primary)]">
             <IconAlertTriangle
@@ -543,238 +627,258 @@ export default function Dashboard() {
       )}
 
       {/* =========================================================================
-         BLOQUE 2: ANALÍTICA HISTÓRICA VS. ML & LEAD SCORING PREDICTIVO
+         BLOQUE 3: FACTURACIÓN DIAN + COEXISTENCIA CONTABLE & ECOSISTEMA
          ========================================================================= */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
         <div className="card lg:col-span-7">
-          <div className="card-header flex-wrap gap-2">
-            <div>
-              <h2 className="text-[14px] font-semibold text-[var(--text-primary)]">
-                Ingresos Históricos vs. Proyección ML
-              </h2>
-              <p className="text-[12px] text-[var(--text-muted)] mt-0.5">
-                Serie operativa frente a estimación predictiva a 30 días
-              </p>
-            </div>
-            <div className="flex items-center gap-3 text-[11.5px] text-[var(--text-secondary)]">
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-[2px] bg-[var(--text-primary)]" />
-                Histórico
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-[2px]" style={{ backgroundColor: 'var(--ml-accent)' }} />
-                Proyección ML (+16,8%)
-              </span>
-            </div>
-          </div>
-          <div className="p-4 pt-3">
-            <svg viewBox="0 0 680 180" className="w-full h-[180px]" fill="none" role="img" aria-label="Gráfica de ingresos históricos vs proyección ML">
-              <line x1="48" y1="20" x2="665" y2="20" stroke="var(--border-subtle)" strokeDasharray="3 3" />
-              <line x1="48" y1="60" x2="665" y2="60" stroke="var(--border-subtle)" strokeDasharray="3 3" />
-              <line x1="48" y1="100" x2="665" y2="100" stroke="var(--border-subtle)" strokeDasharray="3 3" />
-              <line x1="48" y1="140" x2="665" y2="140" stroke="var(--border-subtle)" />
-
-              <text x="0" y="24" fill="var(--text-muted)" fontFamily="var(--font-mono)" fontSize="10.5">Max</text>
-              <text x="0" y="64" fill="var(--text-muted)" fontFamily="var(--font-mono)" fontSize="10.5">75%</text>
-              <text x="0" y="104" fill="var(--text-muted)" fontFamily="var(--font-mono)" fontSize="10.5">50%</text>
-              <text x="0" y="144" fill="var(--text-muted)" fontFamily="var(--font-mono)" fontSize="10.5">Base</text>
-
-              <path
-                d={`M${lastPt.x} ${lastPt.y} L520 ${forecastMid1Y - 6} L595 ${forecastMid2Y - 7} L660 ${forecastEndY - 8} L660 ${forecastEndY + 12} L595 ${forecastMid2Y + 10} L520 ${forecastMid1Y + 7} L${lastPt.x} ${lastPt.y} Z`}
-                fill="var(--ml-subtle)"
-              />
-
-              <path
-                d={historicalPath}
-                stroke="var(--text-primary)"
-                strokeWidth="2.2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-
-              <path
-                d={`M${lastPt.x} ${lastPt.y} L520 ${forecastMid1Y} L595 ${forecastMid2Y} L660 ${forecastEndY}`}
-                stroke="var(--ml-accent)"
-                strokeWidth="2.2"
-                strokeDasharray="5 4"
-                strokeLinecap="round"
-              />
-
-              <circle cx={lastPt.x} cy={lastPt.y} r="4" fill="var(--text-primary)" stroke="var(--bg-canvas)" strokeWidth="1.5" />
-              <circle cx="660" cy={forecastEndY} r="4.5" fill="var(--ml-accent)" stroke="var(--bg-canvas)" strokeWidth="1.5" />
-
-              {mlEstimatedTotal > 0 && (
-                <g>
-                  <rect
-                    x="536"
-                    y="4"
-                    width="128"
-                    height="20"
-                    rx="5"
-                    fill="var(--ml-subtle)"
-                    stroke="var(--ml-border)"
-                  />
-                  <text
-                    x="600"
-                    y="17.5"
-                    textAnchor="middle"
-                    fill="var(--ml-text)"
-                    fontFamily="var(--font-mono)"
-                    fontSize="10"
-                    fontWeight="600"
-                  >
-                    {formatCOP(mlEstimatedTotal)} est.
-                  </text>
-                </g>
-              )}
-
-              <text x="55" y="164" fill="var(--text-muted)" fontFamily="var(--font-sans)" fontSize="11">T-5</text>
-              <text x="133" y="164" fill="var(--text-muted)" fontFamily="var(--font-sans)" fontSize="11">T-4</text>
-              <text x="211" y="164" fill="var(--text-muted)" fontFamily="var(--font-sans)" fontSize="11">T-3</text>
-              <text x="289" y="164" fill="var(--text-muted)" fontFamily="var(--font-sans)" fontSize="11">T-2</text>
-              <text x="367" y="164" fill="var(--text-muted)" fontFamily="var(--font-sans)" fontSize="11">T-1</text>
-              <text x="438" y="164" fill="var(--text-primary)" fontWeight="600" fontFamily="var(--font-sans)" fontSize="11">Actual</text>
-              <text x="592" y="164" fill="var(--ml-text)" fontWeight="600" fontFamily="var(--font-sans)" fontSize="11">+30d (ML)</text>
-            </svg>
-          </div>
-        </div>
-
-        {/* Lead Scoring / ML Panel */}
-        <div className="card lg:col-span-5">
           <div className="card-header">
             <div>
               <h2 className="text-[14px] font-semibold text-[var(--text-primary)]">
-                Lead Scoring Predictivo
+                Últimas Facturas Electrónicas (DIAN)
               </h2>
               <p className="text-[12px] text-[var(--text-muted)] mt-0.5">
-                {contactsCount} contactos analizados en CRM
+                Validación tributaria en tiempo real y descarga XML UBL 2.1
               </p>
             </div>
-            <Link to="/ml" className="badge badge-ml">
-              IA Activa
+            <Link to="/invoices" className="btn btn-secondary btn-sm">
+              <span>Ver todas ({invoicesCount})</span>
+              <IconChevronRight size={14} />
             </Link>
           </div>
 
+          <div className="table-container">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>N° Factura</th>
+                  <th>Cliente</th>
+                  <th className="hidden sm:table-cell">Fecha</th>
+                  <th>Estado DIAN</th>
+                  <th className="text-right">Total COP</th>
+                </tr>
+              </thead>
+              <tbody>
+                {invoicesList.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="text-center py-8 text-xs text-[var(--text-muted)]">
+                      No hay facturas electrónicas emitidas todavía.
+                    </td>
+                  </tr>
+                ) : (
+                  invoicesList.map((inv) => (
+                    <tr key={inv.id}>
+                      <td className="mono-num font-semibold">{inv.invoice_number}</td>
+                      <td className="font-medium">
+                        {contactsMap[inv.contact_id] || `Contacto #${inv.contact_id}`}
+                      </td>
+                      <td className="hidden sm:table-cell mono-num text-xs text-[var(--text-secondary)]">
+                        {new Date(inv.issued_at).toLocaleDateString('es-CO')}
+                      </td>
+                      <td>{getDianBadge(inv.dian_status)}</td>
+                      <td className="text-right mono-num font-semibold">{formatCOP(inv.total)}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* Coexistencia y Atajos Clave PyME */}
+        <div className="card lg:col-span-5 flex flex-col">
+          <div className="card-header">
+            <div>
+              <h2 className="text-[14px] font-semibold text-[var(--text-primary)]">
+                Coexistencia &amp; Cumplimiento
+              </h2>
+              <p className="text-[12px] text-[var(--text-muted)] mt-0.5">
+                Atajos clave para el dueño y su contador externo
+              </p>
+            </div>
+          </div>
+
           <div className="divide-y divide-[var(--border-subtle)] flex-1">
-            {topLeadsList.length > 0 ? (
-              topLeadsList.map((lead) => {
-                const probClean = Math.min(
-                  100,
-                  Math.max(0, Number(String(lead.probability_percentage).replace('%', '')) || 0)
-                );
-                return (
-                  <div
-                    key={lead.contact_id}
-                    className="px-4 py-3 flex items-center justify-between gap-3"
-                  >
-                    <div className="min-w-0">
-                      <div className="text-[13px] font-semibold text-[var(--text-primary)] truncate">
-                        {lead.name}
-                      </div>
-                      <div className="text-[11.5px] text-[var(--text-muted)] truncate mt-0.5">
-                        {lead.reason}
-                      </div>
+            {hasModule('accounting') && (
+              <div className="px-4 py-3.5 flex items-center justify-between gap-3">
+                <div className="min-w-0 flex items-start gap-2.5">
+                  <IconReceipt2 size={17} className="text-[var(--text-secondary)] mt-0.5 shrink-0" />
+                  <div>
+                    <div className="text-[13px] font-semibold text-[var(--text-primary)]">
+                      Puente Contador Universal
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <div className="w-16 h-1.5 rounded-full bg-[var(--bg-subtle)] border border-[var(--border-subtle)] overflow-hidden">
-                        <div
-                          className="h-full rounded-full"
-                          style={{
-                            width: `${probClean}%`,
-                            backgroundColor: 'var(--ml-accent)',
-                          }}
-                        />
-                      </div>
-                      <span className="mono-num text-xs font-semibold w-9 text-right">
-                        {probClean}%
-                      </span>
+                    <div className="text-[11.5px] text-[var(--text-muted)]">
+                      Exporta PUC, terceros y retenciones (CSV UTF-8 BOM)
                     </div>
                   </div>
-                );
-              })
-            ) : recentAlerts.length > 0 ? (
-              recentAlerts.map((alert) => (
-                <div key={alert.id} className="px-4 py-3 space-y-1">
-                  <div className="flex items-center justify-between">
-                    <span className="badge badge-ml">Alerta IA</span>
-                    <span className="mono-num text-[11px] text-[var(--text-muted)]">
-                      {new Date(alert.generated_at).toLocaleDateString('es-CO')}
-                    </span>
-                  </div>
-                  <p className="text-xs text-[var(--text-secondary)]">
-                    {formatMarkdownText(alert.message)}
-                  </p>
                 </div>
-              ))
-            ) : (
-              <div className="p-8 text-center text-xs text-[var(--text-muted)]">
-                Sin suficientes registros CRM para calcular scoring predictivo aún.
+                <Link to="/accounting" className="btn btn-secondary btn-sm shrink-0">
+                  Exportar
+                </Link>
               </div>
             )}
+
+            {hasModule('dian_invoicing') && (
+              <div className="px-4 py-3.5 flex items-center justify-between gap-3">
+                <div className="min-w-0 flex items-start gap-2.5">
+                  <IconShieldCheck size={17} className="text-[var(--text-secondary)] mt-0.5 shrink-0" />
+                  <div>
+                    <div className="text-[13px] font-semibold text-[var(--text-primary)]">
+                      Centro Fiscal Factus V2
+                    </div>
+                    <div className="text-[11.5px] text-[var(--text-muted)]">
+                      Notas Crédito, XML, DSE, RADIAN 030–033 y Nómina
+                    </div>
+                  </div>
+                </div>
+                <Link to="/fiscal" className="btn btn-secondary btn-sm shrink-0">
+                  Abrir
+                </Link>
+              </div>
+            )}
+
+            <div className="px-4 py-3.5 flex items-center justify-between gap-3">
+              <div className="min-w-0 flex items-start gap-2.5">
+                <IconApps size={17} className="text-[var(--text-secondary)] mt-0.5 shrink-0" />
+                <div>
+                  <div className="text-[13px] font-semibold text-[var(--text-primary)]">
+                    Paquetes Verticales
+                  </div>
+                  <div className="text-[11.5px] text-[var(--text-muted)]">
+                    Ajusta tu menú en 1 clic según tu sector (sin cobros extra)
+                  </div>
+                </div>
+              </div>
+              <Link to="/modules" className="btn btn-secondary btn-sm shrink-0">
+                Ajustar
+              </Link>
+            </div>
+
+            <div className="px-4 py-3 flex items-center justify-between gap-3 bg-[var(--bg-surface)]">
+              <div className="min-w-0">
+                <div className="text-[12.5px] font-semibold text-[var(--text-primary)]">
+                  IA Operativa Local-First
+                </div>
+                <div className="mono-num text-[11px] text-[var(--text-muted)]">
+                  Tesseract OCR + rapidfuzz · $0/mes
+                </div>
+              </div>
+              <span className="badge badge-dian shrink-0">Activa</span>
+            </div>
           </div>
         </div>
       </section>
 
       {/* =========================================================================
-         BLOQUE 3: FACTURACIÓN ELECTRÓNICA DIAN / FACTUS V2
+         BLOQUE 4 (OPCIONAL): ANALÍTICA PREDICTIVA ML — SOLO SI MÓDULO ML ACTIVO
          ========================================================================= */}
-      <section className="card">
-        <div className="card-header">
-          <div>
-            <h2 className="text-[14px] font-semibold text-[var(--text-primary)]">
-              Últimas Facturas Electrónicas (DIAN / Factus V2)
-            </h2>
-            <p className="text-[12px] text-[var(--text-muted)] mt-0.5">
-              Validación tributaria en tiempo real sin fricción operativa
-            </p>
+      {showMlBlock && (
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
+          <div className="card lg:col-span-7">
+            <div className="card-header flex-wrap gap-2">
+              <div>
+                <h2 className="text-[14px] font-semibold text-[var(--text-primary)]">
+                  Ingresos Históricos vs. Proyección ML
+                </h2>
+                <p className="text-[12px] text-[var(--text-muted)] mt-0.5">
+                  Serie operativa frente a estimación predictiva a 30 días
+                </p>
+              </div>
+              <div className="flex items-center gap-3 text-[11.5px] text-[var(--text-secondary)]">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-[2px] bg-[var(--text-primary)]" />
+                  Histórico
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-[2px]" style={{ backgroundColor: 'var(--ml-accent)' }} />
+                  Proyección ML (+16,8%)
+                </span>
+              </div>
+            </div>
+            <div className="p-4 pt-3">
+              <svg viewBox="0 0 680 180" className="w-full h-[180px]" fill="none" role="img" aria-label="Gráfica de ingresos históricos vs proyección ML">
+                <line x1="48" y1="20" x2="665" y2="20" stroke="var(--border-subtle)" strokeDasharray="3 3" />
+                <line x1="48" y1="60" x2="665" y2="60" stroke="var(--border-subtle)" strokeDasharray="3 3" />
+                <line x1="48" y1="100" x2="665" y2="100" stroke="var(--border-subtle)" strokeDasharray="3 3" />
+                <line x1="48" y1="140" x2="665" y2="140" stroke="var(--border-subtle)" />
+                <path
+                  d={`M${lastPt.x} ${lastPt.y} L520 ${forecastMid1Y - 6} L595 ${forecastMid2Y - 7} L660 ${forecastEndY - 8} L660 ${forecastEndY + 12} L595 ${forecastMid2Y + 10} L520 ${forecastMid1Y + 7} L${lastPt.x} ${lastPt.y} Z`}
+                  fill="var(--ml-subtle)"
+                />
+                <path d={historicalPath} stroke="var(--text-primary)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+                <path
+                  d={`M${lastPt.x} ${lastPt.y} L520 ${forecastMid1Y} L595 ${forecastMid2Y} L660 ${forecastEndY}`}
+                  stroke="var(--ml-accent)"
+                  strokeWidth="2.2"
+                  strokeDasharray="5 4"
+                  strokeLinecap="round"
+                />
+                {mlEstimatedTotal > 0 && (
+                  <g>
+                    <rect x="536" y="4" width="128" height="20" rx="5" fill="var(--ml-subtle)" stroke="var(--ml-border)" />
+                    <text x="600" y="17.5" textAnchor="middle" fill="var(--ml-text)" fontFamily="var(--font-mono)" fontSize="10" fontWeight="600">
+                      {formatCOP(mlEstimatedTotal)} est.
+                    </text>
+                  </g>
+                )}
+              </svg>
+            </div>
           </div>
-          <Link to="/invoices" className="btn btn-secondary btn-sm">
-            <span>Ver todas ({invoicesCount})</span>
-            <IconChevronRight size={14} />
-          </Link>
-        </div>
 
-        <div className="table-container">
-          <table className="table">
-            <thead>
-              <tr>
-                <th>N° Factura</th>
-                <th>Cliente</th>
-                <th className="hidden md:table-cell">CUFE</th>
-                <th className="hidden sm:table-cell">Fecha</th>
-                <th>Estado DIAN</th>
-                <th className="text-right">Total COP</th>
-              </tr>
-            </thead>
-            <tbody>
-              {invoicesList.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="text-center py-8 text-xs text-[var(--text-muted)]">
-                    No hay facturas electrónicas emitidas todavía.
-                  </td>
-                </tr>
-              ) : (
-                invoicesList.map((inv) => (
-                  <tr key={inv.id}>
-                    <td className="mono-num font-semibold">{inv.invoice_number}</td>
-                    <td className="font-medium">
-                      {contactsMap[inv.contact_id] || `Contacto #${inv.contact_id}`}
-                    </td>
-                    <td className="hidden md:table-cell mono-num text-xs text-[var(--text-muted)]">
-                      {inv.cufe ? `${inv.cufe.slice(0, 8)}...${inv.cufe.slice(-4)}` : '—'}
-                    </td>
-                    <td className="hidden sm:table-cell mono-num text-xs text-[var(--text-secondary)]">
-                      {new Date(inv.issued_at).toLocaleDateString('es-CO')}
-                    </td>
-                    <td>{getDianBadge(inv.dian_status)}</td>
-                    <td className="text-right mono-num font-semibold">{formatCOP(inv.total)}</td>
-                  </tr>
+          <div className="card lg:col-span-5">
+            <div className="card-header">
+              <div>
+                <h2 className="text-[14px] font-semibold text-[var(--text-primary)]">
+                  Lead Scoring Predictivo
+                </h2>
+                <p className="text-[12px] text-[var(--text-muted)] mt-0.5">
+                  {contactsCount} contactos analizados en CRM
+                </p>
+              </div>
+              <Link to="/ml" className="badge badge-ml">
+                <IconSparkles size={12} />
+                <span>{topLead ? `Top ${topLead.probability_percentage}` : 'IA Activa'}</span>
+              </Link>
+            </div>
+
+            <div className="divide-y divide-[var(--border-subtle)] flex-1">
+              {topLeadsList.length > 0 ? (
+                topLeadsList.map((lead) => {
+                  const probClean = Math.min(
+                    100,
+                    Math.max(0, Number(String(lead.probability_percentage).replace('%', '')) || 0)
+                  );
+                  return (
+                    <div key={lead.contact_id} className="px-4 py-3 flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="text-[13px] font-semibold text-[var(--text-primary)] truncate">
+                          {lead.name}
+                        </div>
+                        <div className="text-[11.5px] text-[var(--text-muted)] truncate mt-0.5">
+                          {lead.reason}
+                        </div>
+                      </div>
+                      <span className="mono-num text-xs font-semibold">{probClean}%</span>
+                    </div>
+                  );
+                })
+              ) : recentAlerts.length > 0 ? (
+                recentAlerts.map((alert) => (
+                  <div key={alert.id} className="px-4 py-3 space-y-1">
+                    <span className="badge badge-ml">Alerta IA</span>
+                    <p className="text-xs text-[var(--text-secondary)]">
+                      {formatMarkdownText(alert.message)}
+                    </p>
+                  </div>
                 ))
+              ) : (
+                <div className="p-8 text-center text-xs text-[var(--text-muted)]">
+                  Sin suficientes registros CRM para calcular scoring predictivo aún.
+                </div>
               )}
-            </tbody>
-          </table>
-        </div>
-      </section>
+            </div>
+          </div>
+        </section>
+      )}
     </div>
   );
 }

@@ -28,7 +28,7 @@ function App() {
       <Route path="/portal-contador/:token" element={<PublicAccountantPortal />} />
 
       <Route path="/" element={
-        <AppLayout title="Dashboard">
+        <AppLayout title="Hoy en tu negocio">
           <Dashboard />
         </AppLayout>
       } />

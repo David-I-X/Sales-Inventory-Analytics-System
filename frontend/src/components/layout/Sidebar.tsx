@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { NavLink } from 'react-router-dom';
 import {
-  IconLayoutGrid,
+  IconHome,
   IconUsers,
   IconFileInvoice,
   IconPackages,
@@ -52,6 +52,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const handleLinkClick = () => {
     if (onCloseMobile) onCloseMobile();
   };
+
+  const showFiscalSection = hasModule('dian_invoicing') || hasModule('accounting');
+  const showBodegaSection = hasModule('inventory') || hasModule('purchases');
 
   return (
     <aside
@@ -104,23 +107,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
       </div>
 
       <nav className="sidebar-nav" aria-label="Navegación principal">
+        {/* 1. Comercial & Cobro (Uso diario — Cuarteto Ganador) */}
         <div className="sidebar-section">
-          {!collapsed && <div className="sidebar-section-title">Operación</div>}
+          {!collapsed && <div className="sidebar-section-title">Comercial &amp; Cobro</div>}
 
           <NavLink to="/" className={navClass} end onClick={handleLinkClick}>
-            <IconLayoutGrid size={17} className="sidebar-icon shrink-0" />
-            {!collapsed && <span className="sidebar-text">Dashboard</span>}
-          </NavLink>
-
-          <NavLink to="/contacts" className={navClass} onClick={handleLinkClick}>
-            <IconUsers size={17} className="sidebar-icon shrink-0" />
-            {!collapsed && <span className="sidebar-text">Contactos CRM</span>}
+            <IconHome size={17} className="sidebar-icon shrink-0" />
+            {!collapsed && <span className="sidebar-text">Hoy</span>}
           </NavLink>
 
           {hasModule('crm_whatsapp') && (
             <NavLink to="/inbox" className={navClass} onClick={handleLinkClick}>
               <IconBrandWhatsapp size={17} className="sidebar-icon shrink-0" />
-              {!collapsed && <span className="sidebar-text">Bandeja WhatsApp</span>}
+              {!collapsed && <span className="sidebar-text">WhatsApp &amp; IA</span>}
             </NavLink>
           )}
 
@@ -131,47 +130,76 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </NavLink>
           )}
 
-          {hasModule('dian_invoicing') && (
-            <NavLink to="/invoices" className={navClass} onClick={handleLinkClick}>
-              <IconFileInvoice size={17} className="sidebar-icon shrink-0" />
-              {!collapsed && <span className="sidebar-text">Facturas DIAN</span>}
-            </NavLink>
-          )}
-
-          {hasModule('dian_invoicing') && (
-            <NavLink to="/fiscal" className={navClass} onClick={handleLinkClick}>
-              <IconShieldCheck size={17} className="sidebar-icon shrink-0" />
-              {!collapsed && <span className="sidebar-text">Centro Fiscal DIAN</span>}
-            </NavLink>
-          )}
-
           {(hasModule('dian_invoicing') || hasModule('quotes') || hasModule('accounting')) && (
             <NavLink to="/receivables" className={navClass} onClick={handleLinkClick}>
               <IconCash size={17} className="sidebar-icon shrink-0" />
-              {!collapsed && <span className="sidebar-text">Cartera y Pagos</span>}
+              {!collapsed && <span className="sidebar-text">Cartera y Cobros</span>}
             </NavLink>
           )}
 
-          {hasModule('inventory') && (
-            <NavLink to="/inventory" className={navClass} onClick={handleLinkClick}>
-              <IconPackages size={17} className="sidebar-icon shrink-0" />
-              {!collapsed && <span className="sidebar-text">Inventario</span>}
-            </NavLink>
-          )}
+          <NavLink to="/contacts" className={navClass} onClick={handleLinkClick}>
+            <IconUsers size={17} className="sidebar-icon shrink-0" />
+            {!collapsed && <span className="sidebar-text">Clientes</span>}
+          </NavLink>
+        </div>
 
-          {hasModule('purchases') && (
-            <NavLink to="/purchases" className={navClass} onClick={handleLinkClick}>
-              <IconShoppingCart size={17} className="sidebar-icon shrink-0" />
-              {!collapsed && <span className="sidebar-text">Compras</span>}
-            </NavLink>
-          )}
+        {/* 2. Fiscal & Contable (Cumplimiento DIAN / Contador) */}
+        {showFiscalSection && (
+          <div className="sidebar-section">
+            {!collapsed && <div className="sidebar-section-title">Fiscal &amp; Contable</div>}
 
-          {hasModule('accounting') && (
-            <NavLink to="/accounting" className={navClass} onClick={handleLinkClick}>
-              <IconReceipt2 size={17} className="sidebar-icon shrink-0" />
-              {!collapsed && <span className="sidebar-text">Contabilidad</span>}
-            </NavLink>
-          )}
+            {hasModule('dian_invoicing') && (
+              <NavLink to="/invoices" className={navClass} onClick={handleLinkClick}>
+                <IconFileInvoice size={17} className="sidebar-icon shrink-0" />
+                {!collapsed && <span className="sidebar-text">Facturas DIAN</span>}
+              </NavLink>
+            )}
+
+            {hasModule('dian_invoicing') && (
+              <NavLink to="/fiscal" className={navClass} onClick={handleLinkClick}>
+                <IconShieldCheck size={17} className="sidebar-icon shrink-0" />
+                {!collapsed && <span className="sidebar-text">Centro Fiscal</span>}
+              </NavLink>
+            )}
+
+            {hasModule('accounting') && (
+              <NavLink to="/accounting" className={navClass} onClick={handleLinkClick}>
+                <IconReceipt2 size={17} className="sidebar-icon shrink-0" />
+                {!collapsed && <span className="sidebar-text">Contabilidad</span>}
+              </NavLink>
+            )}
+          </div>
+        )}
+
+        {/* 3. Bodega & Stock (Solo visible si el tenant usa inventario físico) */}
+        {showBodegaSection && (
+          <div className="sidebar-section">
+            {!collapsed && <div className="sidebar-section-title">Bodega &amp; Stock</div>}
+
+            {hasModule('inventory') && (
+              <NavLink to="/inventory" className={navClass} onClick={handleLinkClick}>
+                <IconPackages size={17} className="sidebar-icon shrink-0" />
+                {!collapsed && <span className="sidebar-text">Inventario</span>}
+              </NavLink>
+            )}
+
+            {hasModule('purchases') && (
+              <NavLink to="/purchases" className={navClass} onClick={handleLinkClick}>
+                <IconShoppingCart size={17} className="sidebar-icon shrink-0" />
+                {!collapsed && <span className="sidebar-text">Compras</span>}
+              </NavLink>
+            )}
+          </div>
+        )}
+
+        {/* 4. Sistema */}
+        <div className="sidebar-section">
+          {!collapsed && <div className="sidebar-section-title">Sistema</div>}
+
+          <NavLink to="/modules" className={navClass} onClick={handleLinkClick}>
+            <IconApps size={17} className="sidebar-icon shrink-0" />
+            {!collapsed && <span className="sidebar-text">Paquetes y Módulos</span>}
+          </NavLink>
 
           {(hasModule('ml_leads') || hasModule('ml_inventory')) && (
             <NavLink to="/ml" className={navClass} onClick={handleLinkClick}>
@@ -179,15 +207,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
               {!collapsed && <span className="sidebar-text">Motor Predictivo IA</span>}
             </NavLink>
           )}
-        </div>
-
-        <div className="sidebar-section">
-          {!collapsed && <div className="sidebar-section-title">Sistema</div>}
-
-          <NavLink to="/modules" className={navClass} onClick={handleLinkClick}>
-            <IconApps size={17} className="sidebar-icon shrink-0" />
-            {!collapsed && <span className="sidebar-text">Módulos</span>}
-          </NavLink>
 
           {user?.role === 'admin' && (
             <NavLink to="/users" className={navClass} onClick={handleLinkClick}>

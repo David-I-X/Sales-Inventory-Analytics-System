@@ -26,6 +26,41 @@ function isMlModule(mod: ModuleStatus): boolean {
   return mod.slug.startsWith('ml_') || mod.category === 'Inteligencia Artificial';
 }
 
+interface VerticalPackPreset {
+  id: string;
+  name: string;
+  badge: string;
+  description: string;
+  targetModules: string[];
+}
+
+const VERTICAL_PACK_PRESETS: VerticalPackPreset[] = [
+  {
+    id: 'commercial_layer',
+    name: 'Capa Comercial (Coexistencia)',
+    badge: 'Siigo / Alegra / WO',
+    description:
+      'Conserva tu software contable actual. Activa WhatsApp + IA, Cotizaciones, Cartera Factus Pay y Puente Contador PUC.',
+    targetModules: ['crm_whatsapp', 'quotes', 'accounting'],
+  },
+  {
+    id: 'field_services_agency',
+    name: 'Servicios Técnicos & Agencias',
+    badge: 'Recomendado',
+    description:
+      'Ciclo completo sin ruido de bodega: WhatsApp + IA, Cotizaciones, Facturación DIAN, Centro Fiscal V2 y Contabilidad.',
+    targetModules: ['crm_whatsapp', 'quotes', 'dian_invoicing', 'accounting'],
+  },
+  {
+    id: 'wholesale_inventory',
+    name: 'Distribuidora & Bodega B2B',
+    badge: 'Suite Completa',
+    description:
+      'Operación comercial + fiscal + control de stock físico y compras a proveedores.',
+    targetModules: ['crm_whatsapp', 'quotes', 'dian_invoicing', 'accounting', 'inventory', 'purchases'],
+  },
+];
+
 export default function Modules() {
   const { updateEnabledModules } = useAuth();
   const [modules, setModules] = useState<ModuleStatus[]>([]);
@@ -33,6 +68,7 @@ export default function Modules() {
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [loading, setLoading] = useState<boolean>(true);
   const [togglingSlug, setTogglingSlug] = useState<string | null>(null);
+  const [applyingPackId, setApplyingPackId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   // Configuración por módulo (module_settings)
@@ -115,6 +151,47 @@ export default function Modules() {
     }
   };
 
+  const handleApplyPack = async (pack: VerticalPackPreset) => {
+    setApplyingPackId(pack.id);
+    setFeedback(null);
+    try {
+      const targetSet = new Set(pack.targetModules);
+      const currentMap = new Map(modules.map((m) => [m.slug, m.is_enabled]));
+
+      const toEnable = modules
+        .filter((m) => targetSet.has(m.slug) && !currentMap.get(m.slug))
+        .sort((a, b) => a.dependencies.length - b.dependencies.length);
+
+      const toDisable = modules
+        .filter((m) => !targetSet.has(m.slug) && currentMap.get(m.slug))
+        .sort((a, b) => b.dependencies.length - a.dependencies.length);
+
+      let latestEnabled: string[] | null = null;
+      for (const mod of toEnable) {
+        const res = await moduleService.toggleModule(mod.slug, true);
+        latestEnabled = res.enabled_modules;
+      }
+      for (const mod of toDisable) {
+        const res = await moduleService.toggleModule(mod.slug, false);
+        latestEnabled = res.enabled_modules;
+      }
+
+      if (latestEnabled) {
+        updateEnabledModules(latestEnabled);
+      }
+      await fetchModules();
+      setFeedback({
+        type: 'success',
+        message: `Perfil "${pack.name}" aplicado. Tu barra lateral ya muestra solo lo que tu equipo usa.`,
+      });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'No se pudo aplicar el paquete vertical.';
+      setFeedback({ type: 'error', message: msg });
+    } finally {
+      setApplyingPackId(null);
+    }
+  };
+
   const setSettingVal = (key: string, value: ModuleSettingValue) => {
     setFormSettings((prev) => ({ ...prev, [key]: value }));
   };
@@ -160,13 +237,13 @@ export default function Modules() {
           <div className="space-y-2 max-w-2xl">
             <div className="badge badge-success">
               <IconSparkles size={13} />
-              <span>Arquitectura Modular &ldquo;A la Carta&rdquo;</span>
+              <span>Personalización Visual sin Cobros Extra</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--text-primary)]">
-              Centro de Herramientas y Servicios
+              Paquetes Verticales y Módulos
             </h1>
             <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
-              Adapta el software exactamente al modelo de tu empresa. Activa únicamente las herramientas que utilizas y apaga las que no necesitas con un solo clic.
+              Elige un perfil listo para tu tipo de empresa en 1 clic o ajusta manualmente cada interruptor para mantener tu espacio limpio y enfocado.
             </p>
           </div>
 
@@ -212,6 +289,59 @@ export default function Modules() {
           </button>
         </div>
       )}
+
+      {/* Paquetes Verticales (Configuración en 1 clic según perfil PyME) */}
+      <section className="space-y-3">
+        <div>
+          <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">
+            Paquetes Verticales (Configuración rápida en 1 clic)
+          </h2>
+          <p className="text-xs text-[var(--text-muted)] mt-0.5">
+            Personaliza el menú sin cobro &ldquo;taxímetro&rdquo; por módulo.
+          </p>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+          {VERTICAL_PACK_PRESETS.map((pack) => {
+            const activeSlugs = new Set(modules.filter((m) => m.is_enabled).map((m) => m.slug));
+            const isExactMatch =
+              modules.length > 0 &&
+              pack.targetModules.length === activeSlugs.size &&
+              pack.targetModules.every((slug) => activeSlugs.has(slug));
+            return (
+              <div
+                key={pack.id}
+                className="card p-4 flex flex-col justify-between gap-3"
+              >
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-[14px] font-semibold text-[var(--text-primary)]">
+                      {pack.name}
+                    </h3>
+                    <span className={`badge text-[10.5px] ${isExactMatch ? 'badge-dian' : 'badge-neutral'}`}>
+                      {isExactMatch ? 'Activo' : pack.badge}
+                    </span>
+                  </div>
+                  <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                    {pack.description}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={Boolean(applyingPackId) || isExactMatch}
+                  onClick={() => handleApplyPack(pack)}
+                  className={`btn btn-sm w-full ${isExactMatch ? 'btn-secondary' : 'btn-primary'}`}
+                >
+                  {applyingPackId === pack.id
+                    ? 'Aplicando perfil...'
+                    : isExactMatch
+                    ? 'Perfil activo'
+                    : 'Aplicar perfil'}
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      </section>
 
       {/* Filtros de Categoría */}
       <div className="segmented-control" role="tablist" aria-label="Categorías de módulos">
