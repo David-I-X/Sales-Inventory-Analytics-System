@@ -151,7 +151,7 @@ export default function Dashboard() {
 
         if (Array.isArray(invoicesData)) {
           setInvoicesCount(invoicesData.length);
-          setInvoicesList(invoicesData.slice(0, 5));
+          setInvoicesList(invoicesData.slice(0, 4));
         }
 
         setAccountingDash(accData);
@@ -236,8 +236,9 @@ export default function Dashboard() {
     .format(new Date())
     .replace(/\.$/, '');
 
-  const monthIncome = accountingDash?.month_income ?? 0;
-  const monthNetProfit = accountingDash?.month_net_profit ?? 0;
+  const monthIncome = Number(accountingDash?.month_income ?? 0) || 0;
+  const monthNetProfit = Number(accountingDash?.month_net_profit ?? 0) || 0;
+  const monthIncomeCount = Number(accountingDash?.income_count ?? invoicesCount) || 0;
   const netMarginPct =
     monthIncome > 0 ? ((monthNetProfit / monthIncome) * 100).toFixed(1).replace('.', ',') : '0,0';
 
@@ -363,7 +364,7 @@ export default function Dashboard() {
           {hasModule('quotes') && hasModule('crm_whatsapp') && (
             <Link to="/quotes" className="btn btn-secondary">
               <IconFileText size={15} />
-              <span>Cotizaciones</span>
+              <span>Nueva Cotización</span>
             </Link>
           )}
 
@@ -401,7 +402,7 @@ export default function Dashboard() {
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-end gap-3">
               <div className="text-right">
                 <div className="text-[10.5px] uppercase tracking-wide text-[var(--text-muted)]">
                   Plata en juego hoy
@@ -560,8 +561,16 @@ export default function Dashboard() {
           </div>
           <div className="stat-value mono-num">{formatCOP(monthIncome)}</div>
           <div className="text-[11.5px] text-[var(--text-muted)] flex items-center gap-1.5">
-            <span className="mono-num font-semibold" style={{ color: 'var(--status-success-text)' }}>
-              {accountingDash?.income_count ?? invoicesCount}
+            <span
+              className="mono-num font-semibold"
+              style={{
+                color:
+                  monthIncomeCount > 0
+                    ? 'var(--status-success-text)'
+                    : 'var(--text-muted)',
+              }}
+            >
+              {monthIncomeCount}
             </span>
             <span>facturas en {currentMonthShort}.</span>
           </div>
@@ -792,7 +801,7 @@ export default function Dashboard() {
                   IA Operativa Local-First
                 </div>
                 <div className="mono-num text-[11px] text-[var(--text-muted)]">
-                  Tesseract OCR + rapidfuzz · $0/mes
+                  Tesseract OCR + rapidfuzz · $ 0/mes
                 </div>
               </div>
               <span className="badge badge-dian shrink-0">Activa</span>
