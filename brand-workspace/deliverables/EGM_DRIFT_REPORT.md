@@ -96,3 +96,34 @@
 - Identidad monocromática de marca (`BrandLogo` `"V"` 3 barras + wordmark `Vertical`) verificada en las 9 capturas.
 - Partición `85/10/5` Zinc/Esmeralda/Violeta ML verificada: cero fugas violeta/indigo/sombras pesadas fuera de `Motor Predictivo IA`.
 - Contraste WCAG 2.2 AA/AAA, tipografía `Geist` + `Geist Mono` (`tabular-nums`), alineación `text-right`, localización colombiana (`$ 4.522.000`, `DD/MM/YYYY`, coma decimal, `Nómina`, `Factura #33`) y responsive `390×844` aprobados.
+
+
+---
+
+## Auditoría Visual Rediseño de Organización / IA (`1440×900` Light/Dark · `390×844` Mobile) — Rondas 1 a 4
+
+**Constitución:** `DESIGN.md`  
+**Documento Estratégico Base:** `Estrategia_SaaS_Vertical_PyME_Colombia.docx`  
+**Tablero de Referencia:** `brand-workspace/deliverables/boards/vertical-ia-redesign-board.html`  
+**Capturas Aprobadas (Source of Truth):**
+- `brand-workspace/deliverables/audit/board-ia-desktop-light-1440x900.png`
+- `brand-workspace/deliverables/audit/board-ia-desktop-dark-1440x900.png`
+- `brand-workspace/deliverables/audit/board-ia-mobile-light-390x844.png`
+
+**Capturas Reales Nativas sRGB en Producción (`https://vertical-co.duckdns.org` — Ronda 4):**
+- `brand-workspace/deliverables/audit/real-ia-r4-desktop-light-1440x900.png` (`1440×900`, `.btn-primary` `#047857` / `#FFFFFF` = `5.48:1`)
+- `brand-workspace/deliverables/audit/real-ia-r4-desktop-dark-1440x900.png` (`1440×900`, `.btn-primary` `#10B981` / `#09090B` = `7.84:1`)
+- `brand-workspace/deliverables/audit/real-ia-r4-mobile-light-390x844.png` (`390×844`, `#047857`)
+- `brand-workspace/deliverables/audit/real-ia-r4-mobile-dark-390x844.png` (`390×844`, `#10B981`)
+
+| Ronda | Auditor Goldfish (`egm-brand-visual`) | Veredicto | Hallazgos / Remediación |
+| :--- | :--- | :---: | :--- |
+| Ronda 1 | `fec2046b-e924-4812-ac67-d6d0e809c755` | `[FAIL]` | `4 BLOCKER / 4 MAJOR` — Se elevó `.sidebar` drawer a `z-index: 50` sobre scrim `z-40`, sincronización cross-component `useTheme.ts`, avatar circular `rounded-full`, `"Cliente por asignar"` en `dunning_service.py` y acciones en 1 fila en desktop (`43e05a3`). |
+| Ronda 2 | `8484d1dc-7e2d-47fb-95a9-eb6346425dad` | `[FAIL]` | `0 BLOCKER / 3 MAJOR / 6 MINOR` — Se activó `crm_whatsapp` en `empresa_demo` (33 facturas intactas en `public.invoices`), se separó `Inteligencia` (`Motor Predictivo IA`) de `Sistema` en `Sidebar.tsx`, se compactó subtítulo/densidad vertical, se formateó `FECHA` `DD/MM/YYYY` mono tabular y se pasó a captura nativa Playwright sRGB (`6e6c43e`). |
+| Ronda 3 | `09ccd397-09fa-4f42-92d0-1a4fef9cb799` | `[FAIL]` | `0 BLOCKER / 1 MAJOR / 6 MINOR` — Se corrigió coerción `Number(accountingDash?.month_net_profit)` para que `"0.00"` muestre `"Sin movimiento"` neutro en vez de `"Déficit operativo"`, contador `0 facturas en dic.` en neutro, `"$ 0/mes"`, `"Nueva Cotización"`, 4 filas en facturas para simetría de tarjetas inferiores y `items-end` en `Abrir Bandeja` (`75edb0d`). |
+| **Ronda 4** | **`cc1ce4ab-8166-484c-af09-41c63b3ba8b5`** | **`[PASS]`** | **`0 [BLOCKER]`, `0 [MAJOR]`, `3 [MINOR]`** (baseline KPI móvil por subtítulo de 2 líneas, eyebrow `PLATA EN JUEGO HOY` en móvil y elipsis en columna `CLIENTE` de tabla desktop). |
+
+### Veredicto Certificado Rediseño de Organización / IA: **`[PASS]`**
+- Identidad monocromática de marca (`BrandLogo` `"V"` 3 barras + wordmark `Vertical`) verificada en Desktop y Mobile Light/Dark.
+- Contraste WCAG 2.2 AA/AAA verificado sobre RGB computado real (`5.48:1` Light AA / `7.84:1` Dark AAA; encabezados de sección `5.40:1–6.13:1`).
+- Jerarquía Action-First verificada: `WhatsApp & IA` protagonista, `Motor Predictivo IA` bajo `Inteligencia`, 1 fila de CTAs en desktop, grilla simétrica `2×2` + bottom nav de 5 ítems sin solapamiento en móvil, cero falsas alertas cromáticas en `$ 0` y paridad 1:1 Light/Dark.
