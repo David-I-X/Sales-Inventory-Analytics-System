@@ -38,6 +38,68 @@ export default function Login() {
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
+  // Recuperación de contraseña
+  const [showForgot, setShowForgot] = useState(false);
+  const [forgotEmail, setForgotEmail] = useState('');
+  const [resetToken, setResetToken] = useState('');
+  const [resetNewPassword, setResetNewPassword] = useState('');
+  const [forgotStep, setForgotStep] = useState<'request' | 'reset'>('request');
+  const [forgotMsg, setForgotMsg] = useState('');
+  const [forgotErr, setForgotErr] = useState('');
+  const [forgotBusy, setForgotBusy] = useState(false);
+
+  const handleRequestReset = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setForgotBusy(true);
+    setForgotErr('');
+    setForgotMsg('');
+    try {
+      const resp = await fetch('/api/v1/auth/forgot-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: forgotEmail }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.detail || 'No se pudo solicitar la recuperación.');
+      setForgotMsg(data.message);
+      if (data.reset_token) {
+        setResetToken(data.reset_token);
+      }
+      setForgotStep('reset');
+    } catch (err: unknown) {
+      setForgotErr(err instanceof Error ? err.message : 'Error al solicitar recuperación.');
+    } finally {
+      setForgotBusy(false);
+    }
+  };
+
+  const handleConfirmReset = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setForgotBusy(true);
+    setForgotErr('');
+    setForgotMsg('');
+    try {
+      const resp = await fetch('/api/v1/auth/reset-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: resetToken, new_password: resetNewPassword }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.detail || 'No se pudo restablecer la contraseña.');
+      setForgotMsg(data.message);
+      setTimeout(() => {
+        setShowForgot(false);
+        setForgotStep('request');
+        setResetToken('');
+        setResetNewPassword('');
+      }, 1500);
+    } catch (err: unknown) {
+      setForgotErr(err instanceof Error ? err.message : 'Error al restablecer contraseña.');
+    } finally {
+      setForgotBusy(false);
+    }
+  };
+
   const { login, signupCompany, isAuthenticated } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
@@ -403,6 +465,23 @@ export default function Login() {
 
           {/* Tarjeta Acceso Rápido Demo (paridad estricta sin clipping) */}
           {activeTab === 'login' && (
+            <div className="text-right">
+              <button
+                type="button"
+                className="text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] underline-offset-2 hover:underline cursor-pointer"
+                onClick={() => {
+                  setForgotEmail(email);
+                  setForgotErr('');
+                  setForgotMsg('');
+                  setForgotStep('request');
+                  setShowForgot(true);
+                }}
+              >
+                ¿Olvidaste tu contraseña?
+              </button>
+            </div>
+          )}
+          {activeTab === 'login' && (
             <div
               className="rounded-[10px] border px-3.5 py-3 flex items-center justify-between gap-3"
               style={{
@@ -443,6 +522,77 @@ export default function Login() {
           <span className="font-mono sm:hidden">Schema-per-Tenant · PostgreSQL 15</span>
         </footer>
       </section>
+
+      {showForgot && (
+        <div className="modal-overlay">
+          <div className="modal max-w-md">
+            <div className="modal-header">
+              <h3 className="text-base font-semibold text-[var(--text-primary)]">
+                Recuperar contraseña
+              </h3>
+              <button
+                type="button"
+                className="btn-ghost p-1 rounded text-muted hover:text-primary"
+                onClick={() => setShowForgot(false)}
+              >
+                ✕
+              </button>
+            </div>
+            <div className="modal-body space-y-3">
+              {forgotMsg && (
+                <div className="alert-banner alert-banner-success text-xs">{forgotMsg}</div>
+              )}
+              {forgotErr && (
+                <div className="alert-banner alert-banner-danger text-xs">{forgotErr}</div>
+              )}
+              {forgotStep === 'request' ? (
+                <form onSubmit={handleRequestReset} className="space-y-3">
+                  <div className="input-group !mb-0">
+                    <label className="input-label">Correo electrónico registrado</label>
+                    <input
+                      type="email"
+                      required
+                      className="input h-9 text-sm"
+                      value={forgotEmail}
+                      onChange={(e) => setForgotEmail(e.target.value)}
+                    />
+                  </div>
+                  <button type="submit" className="btn btn-primary w-full" disabled={forgotBusy}>
+                    {forgotBusy ? 'Generando código...' : 'Solicitar código de recuperación'}
+                  </button>
+                </form>
+              ) : (
+                <form onSubmit={handleConfirmReset} className="space-y-3">
+                  <div className="input-group !mb-0">
+                    <label className="input-label">Código / token de recuperación</label>
+                    <input
+                      type="text"
+                      required
+                      className="input h-9 font-mono text-xs"
+                      value={resetToken}
+                      onChange={(e) => setResetToken(e.target.value)}
+                    />
+                  </div>
+                  <div className="input-group !mb-0">
+                    <label className="input-label">Nueva contraseña (mín. 8 caracteres)</label>
+                    <input
+                      type="password"
+                      required
+                      minLength={8}
+                      className="input h-9 text-sm"
+                      value={resetNewPassword}
+                      onChange={(e) => setResetNewPassword(e.target.value)}
+                    />
+                  </div>
+                  <button type="submit" className="btn btn-primary w-full" disabled={forgotBusy}>
+                    {forgotBusy ? 'Guardando...' : 'Restablecer contraseña'}
+                  </button>
+                </form>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Columna Derecha: Showcase B2B Operativo (Solo Desktop >= lg) */}
       <aside

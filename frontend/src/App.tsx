@@ -14,12 +14,16 @@ import Modules from './pages/Modules';
 import Quotes from './pages/Quotes';
 import Receivables from './pages/Receivables';
 import PublicPayment from './pages/PublicPayment';
+import PublicQuoteApproval from './pages/PublicQuoteApproval';
+import PublicAccountantPortal from './pages/PublicAccountantPortal';
 
 function App() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/pagar/:reference" element={<PublicPayment />} />
+      <Route path="/aprobar/:token" element={<PublicQuoteApproval />} />
+      <Route path="/portal-contador/:token" element={<PublicAccountantPortal />} />
 
       <Route path="/" element={
         <AppLayout title="Dashboard">

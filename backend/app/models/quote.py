@@ -43,6 +43,12 @@ class Quote(SQLModel, table=True):
     # Trazabilidad con Facturación Electrónica DIAN
     invoice_id: Optional[int] = Field(default=None, index=True)
     invoice_number: Optional[str] = Field(default=None)
+
+    # Versionado y aprobación pública sin login (/aprobar/:token)
+    version: int = Field(default=1)
+    approval_token: Optional[str] = Field(default=None, index=True)
+    approved_at: Optional[datetime] = Field(default=None)
+    approved_by_name: Optional[str] = Field(default=None)
     
     # Relación con Contacto
     contact: Optional["Contact"] = Relationship(back_populates="quotes")

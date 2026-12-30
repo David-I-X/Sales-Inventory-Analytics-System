@@ -18,6 +18,8 @@ class InvoiceCreate(BaseModel):
     commission_amount: Optional[float] = None
     invoice_type: Optional[str] = "standard"  # "standard", "mandate_service", "platform_commission"
     due_days: int = 30
+    apply_retefuente: bool = False
+    apply_reteica: bool = False
 
 class InvoiceResponse(BaseModel):
     id: int
@@ -31,6 +33,9 @@ class InvoiceResponse(BaseModel):
     amount_paid: float = 0.0
     balance_due: float = 0.0
     payment_status: str = "pending"
+    retefuente_amount: float = 0.0
+    reteica_amount: float = 0.0
+    net_receivable: Optional[float] = None
     due_date: Optional[datetime] = None
     line_items: Optional[List[Dict[str, Any]]] = None
     issued_at: datetime
@@ -60,9 +65,19 @@ class InvoiceResponse(BaseModel):
 
                 total_val = float(d.get("total") or 0.0)
                 paid_val = float(d.get("amount_paid") or 0.0)
+                rf_val = float(d.get("retefuente_amount") or 0.0)
+                ica_val = float(d.get("reteica_amount") or 0.0)
+                net_val = d.get("net_receivable")
+                if net_val is None:
+                    net_val = max(0.0, round(total_val - rf_val - ica_val, 2))
+                else:
+                    net_val = float(net_val)
+                d["retefuente_amount"] = rf_val
+                d["reteica_amount"] = ica_val
+                d["net_receivable"] = net_val
                 d["amount_paid"] = paid_val
-                d["balance_due"] = max(0.0, round(total_val - paid_val, 2))
-                d.setdefault("payment_status", "paid" if paid_val >= total_val and total_val >= 0 else "pending")
+                d["balance_due"] = max(0.0, round(net_val - paid_val, 2))
+                d.setdefault("payment_status", "paid" if paid_val >= net_val and net_val >= 0 else "pending")
                 return d
         except Exception:
             pass

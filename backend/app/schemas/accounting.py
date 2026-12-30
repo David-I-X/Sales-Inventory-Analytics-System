@@ -8,6 +8,10 @@ class ExpenseCreate(BaseModel):
     amount: Decimal = Field(gt=0)
     description: str
     entry_date: Optional[datetime] = None
+    supplier_name: Optional[str] = None
+    supplier_nit: Optional[str] = None
+    reference_number: Optional[str] = None
+    retention_amount: Decimal = Field(default=Decimal("0.00"), ge=0)
 
 class IncomeCreate(BaseModel):
     category: str = "comisiones"  # comisiones, recargas_tecnicos, suscripciones, ventas, otros
@@ -25,6 +29,10 @@ class AccountingEntryResponse(BaseModel):
     description: str
     reference_type: Optional[str] = None
     reference_id: Optional[int] = None
+    reference_number: Optional[str] = None
+    supplier_name: Optional[str] = None
+    supplier_nit: Optional[str] = None
+    retention_amount: Decimal = Decimal("0.00")
     entry_date: datetime
     created_by: Optional[str] = None
     created_at: datetime

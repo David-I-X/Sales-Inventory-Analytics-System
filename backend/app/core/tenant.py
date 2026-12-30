@@ -98,6 +98,13 @@ def ensure_tenant_schema_tables(schema: str, session: Session):
         ALTER TABLE IF EXISTS "{schema}".invoices ADD COLUMN IF NOT EXISTS due_date TIMESTAMP;
         ALTER TABLE IF EXISTS "{schema}".invoices ADD COLUMN IF NOT EXISTS amount_paid NUMERIC(12,2) DEFAULT 0;
         ALTER TABLE IF EXISTS "{schema}".invoices ADD COLUMN IF NOT EXISTS payment_status VARCHAR DEFAULT 'pending';
+        ALTER TABLE IF EXISTS "{schema}".invoices ADD COLUMN IF NOT EXISTS retefuente_amount NUMERIC(12,2) DEFAULT 0;
+        ALTER TABLE IF EXISTS "{schema}".invoices ADD COLUMN IF NOT EXISTS reteica_amount NUMERIC(12,2) DEFAULT 0;
+        ALTER TABLE IF EXISTS "{schema}".invoices ADD COLUMN IF NOT EXISTS net_receivable NUMERIC(12,2);
+        ALTER TABLE IF EXISTS "{schema}".accounting_entries ADD COLUMN IF NOT EXISTS reference_number VARCHAR;
+        ALTER TABLE IF EXISTS "{schema}".accounting_entries ADD COLUMN IF NOT EXISTS supplier_name VARCHAR;
+        ALTER TABLE IF EXISTS "{schema}".accounting_entries ADD COLUMN IF NOT EXISTS supplier_nit VARCHAR;
+        ALTER TABLE IF EXISTS "{schema}".accounting_entries ADD COLUMN IF NOT EXISTS retention_amount NUMERIC(12,2) DEFAULT 0;
 
         CREATE TABLE IF NOT EXISTS "{schema}".quotes (
             id SERIAL PRIMARY KEY,
@@ -117,8 +124,16 @@ def ensure_tenant_schema_tables(schema: str, session: Session):
             valid_until TIMESTAMP DEFAULT (NOW() + INTERVAL '15 days'),
             updated_at TIMESTAMP DEFAULT NOW(),
             invoice_id INTEGER,
-            invoice_number VARCHAR
+            invoice_number VARCHAR,
+            version INTEGER DEFAULT 1,
+            approval_token VARCHAR,
+            approved_at TIMESTAMP,
+            approved_by_name VARCHAR
         );
+        ALTER TABLE IF EXISTS "{schema}".quotes ADD COLUMN IF NOT EXISTS version INTEGER DEFAULT 1;
+        ALTER TABLE IF EXISTS "{schema}".quotes ADD COLUMN IF NOT EXISTS approval_token VARCHAR;
+        ALTER TABLE IF EXISTS "{schema}".quotes ADD COLUMN IF NOT EXISTS approved_at TIMESTAMP;
+        ALTER TABLE IF EXISTS "{schema}".quotes ADD COLUMN IF NOT EXISTS approved_by_name VARCHAR;
 
         CREATE TABLE IF NOT EXISTS "{schema}".payments (
             id SERIAL PRIMARY KEY,
@@ -151,8 +166,12 @@ def ensure_tenant_schema_tables(schema: str, session: Session):
             expires_at TIMESTAMP NOT NULL,
             paid_at TIMESTAMP,
             payment_id INTEGER,
+            qr_payload TEXT,
+            qr_generated_at TIMESTAMP,
             created_at TIMESTAMP DEFAULT NOW()
         );
+        ALTER TABLE IF EXISTS "{schema}".payment_links ADD COLUMN IF NOT EXISTS qr_payload TEXT;
+        ALTER TABLE IF EXISTS "{schema}".payment_links ADD COLUMN IF NOT EXISTS qr_generated_at TIMESTAMP;
 
         CREATE INDEX IF NOT EXISTS idx_{schema}_payments_invoice ON "{schema}".payments(invoice_id);
         CREATE INDEX IF NOT EXISTS idx_{schema}_payments_quote ON "{schema}".payments(quote_id);

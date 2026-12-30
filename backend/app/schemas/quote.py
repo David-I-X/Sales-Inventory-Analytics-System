@@ -73,3 +73,52 @@ class QuoteResponse(BaseModel):
     updated_at: datetime
     invoice_id: Optional[int] = None
     invoice_number: Optional[str] = None
+    version: int = 1
+    approval_token: Optional[str] = None
+    approval_url: Optional[str] = None
+    approved_at: Optional[datetime] = None
+    approved_by_name: Optional[str] = None
+
+
+class PublicQuoteApproveRequest(BaseModel):
+    approved_by_name: str = Field(..., min_length=2)
+    generate_advance_link: bool = True
+    advance_percentage: int = Field(default=50, ge=1, le=100)
+
+
+class PublicQuoteApproveResponse(BaseModel):
+    quote_number: str
+    version: int
+    status: str
+    approved_by_name: str
+    approved_at: datetime
+    payment_reference: Optional[str] = None
+    payment_url: Optional[str] = None
+    advance_amount: Optional[float] = None
+
+
+class PublicQuoteResponse(BaseModel):
+    quote_number: str
+    version: int
+    title: str
+    status: str
+    tenant_name: str
+    company_nit: Optional[str] = None
+    company_phone: Optional[str] = None
+    bank_account_info: Optional[str] = None
+    contact_name: Optional[str] = None
+    subtotal: float
+    tax_rate: float
+    tax: float
+    discount: float
+    total: float
+    items: List[Dict[str, Any]]
+    terms: Optional[str] = None
+    notes: Optional[str] = None
+    issued_at: datetime
+    valid_until: datetime
+    approved_at: Optional[datetime] = None
+    approved_by_name: Optional[str] = None
+    pdf_url: str
+    advance_payment_url: Optional[str] = None
+    advance_payment_reference: Optional[str] = None

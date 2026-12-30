@@ -18,19 +18,20 @@ class WhatsAppMessage(BaseModel):
     contact_id: int
     text: str
 
-# In production, this token should be stored in the tenant table or config to allow WhatsApp Cloud API validation
-META_VERIFY_TOKEN = "my_secure_verify_token_123"
-
 @router.get("/whatsapp/webhook")
 async def verify_webhook(request: Request):
     """
     Endpoint para que Meta (WhatsApp) verifique el Webhook.
     """
+    expected_token = settings.META_VERIFY_TOKEN.strip()
+    if not expected_token:
+        raise HTTPException(status_code=503, detail="META_VERIFY_TOKEN no configurado")
+
     mode = request.query_params.get("hub.mode")
     token = request.query_params.get("hub.verify_token")
     challenge = request.query_params.get("hub.challenge")
-    
-    if mode == "subscribe" and token == META_VERIFY_TOKEN:
+
+    if mode == "subscribe" and token == expected_token:
         return PlainTextResponse(challenge)
     raise HTTPException(status_code=403, detail="Invalid verification token")
 

@@ -5,6 +5,7 @@ import { quoteService } from '../services/quoteService';
 import { catalogService } from '../services/catalogService';
 import { moduleService } from '../services/moduleService';
 import { api } from '../services/api';
+import { tokenManager } from '../services/tokenManager';
 import type {
   Quote,
   QuoteItem,
@@ -28,7 +29,9 @@ import {
   IconCalendar,
   IconPackages,
   IconBolt,
-  IconBookmarkPlus
+  IconBookmarkPlus,
+  IconDownload,
+  IconLink
 } from '@tabler/icons-react';
 
 interface QuoteFormItem {
@@ -118,6 +121,39 @@ export default function Quotes() {
   useEffect(() => {
     fetchData();
   }, [fetchData]);
+
+  const handleDownloadPdf = async (q: Quote) => {
+    try {
+      const token = tokenManager.getAccessToken();
+      const resp = await fetch(`/api/v1/quotes/${q.id}/pdf`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!resp.ok) throw new Error('Error al generar PDF');
+      const blob = await resp.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${q.quote_number}-v${q.version || 1}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(url);
+    } catch {
+      alert('No fue posible descargar el PDF de la cotización.');
+    }
+  };
+
+  const handleCopyApprovalLink = async (q: Quote) => {
+    if (!q.approval_url) return;
+    const fullUrl = `${window.location.origin}${q.approval_url}`;
+    try {
+      await navigator.clipboard.writeText(fullUrl);
+      setSuccessMsg(`Enlace de aprobación copiado para ${q.quote_number}: ${fullUrl}`);
+      setTimeout(() => setSuccessMsg(''), 3500);
+    } catch {
+      window.prompt('Copia el enlace de aprobación:', fullUrl);
+    }
+  };
 
   const handleOpenCreateModal = () => {
     setEditingQuoteId(null);
@@ -662,7 +698,8 @@ export default function Quotes() {
                   {filteredQuotes.map((q) => (
                     <tr key={q.id}>
                       <td className="font-mono tabular-nums font-semibold text-[var(--text-primary)]">
-                        {q.quote_number}
+                        <div>{q.quote_number}</div>
+                        <div className="text-[10px] font-normal text-[var(--text-muted)]">v{q.version || 1}</div>
                       </td>
                       <td>
                         <div className="font-semibold text-[var(--text-primary)]">{q.title}</div>
@@ -697,6 +734,28 @@ export default function Quotes() {
                             </button>
                           ) : (
                             <>
+                              <button
+                                type="button"
+                                onClick={() => handleDownloadPdf(q)}
+                                className="btn btn-secondary btn-sm"
+                                title="Descargar PDF corporativo"
+                                aria-label="Descargar PDF"
+                              >
+                                <IconDownload size={14} />
+                              </button>
+
+                              {q.approval_url && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleCopyApprovalLink(q)}
+                                  className="btn btn-secondary btn-sm"
+                                  title="Copiar enlace público de aprobación (/aprobar/:token)"
+                                  aria-label="Copiar enlace de aprobación"
+                                >
+                                  <IconLink size={14} />
+                                </button>
+                              )}
+
                               <button
                                 type="button"
                                 onClick={() => handleOpenEditModal(q)}

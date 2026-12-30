@@ -139,6 +139,16 @@ export default function Users() {
                             <IconShield size={12} />
                             <span>Administrador</span>
                           </span>
+                        ) : u.role === 'accountant' ? (
+                          <span className="badge badge-info">
+                            <IconUser size={12} />
+                            <span>Contador (Gratis)</span>
+                          </span>
+                        ) : u.role === 'operator' ? (
+                          <span className="badge badge-neutral">
+                            <IconUser size={12} />
+                            <span>Operador</span>
+                          </span>
                         ) : (
                           <span className="badge badge-neutral">
                             <IconUser size={12} />
@@ -227,6 +237,8 @@ export default function Users() {
                     onChange={(e) => setFormData({ ...formData, role: e.target.value })}
                   >
                     <option value="viewer">Visualizador (Lectura general)</option>
+                    <option value="operator">Operador (Cotizaciones, ventas y cartera)</option>
+                    <option value="accountant">Contador Externo (Gratis — Solo lectura PUC/Fiscal)</option>
                     <option value="admin">Administrador (Control total del Tenant)</option>
                   </select>
                 </div>

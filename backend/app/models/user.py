@@ -23,7 +23,7 @@ class User(SQLModel, table=True):
     email: str = Field(unique=True, index=True)
     hashed_password: str
     full_name: str
-    role: str = Field(default="viewer")  # 'admin' | 'viewer'
+    role: str = Field(default="viewer")  # 'admin' | 'operator' | 'viewer' | 'accountant'
     tenant_id: int = Field(foreign_key="public.tenants.id")
     is_active: bool = Field(default=True)
     
@@ -61,3 +61,16 @@ class TokenBlacklistEntry(SQLModel, table=True):
     jti: str = Field(unique=True, index=True)  # JWT ID único
     expires_at: datetime  # Cuándo expira el JWT original
     blacklisted_at: datetime = Field(default_factory=get_utc_now)
+
+
+class PasswordResetToken(SQLModel, table=True):
+    """Tokens temporales de recuperación de contraseña (almacenados como SHA-256)."""
+    __tablename__ = "password_reset_tokens"
+    __table_args__ = {"schema": "public"}
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="public.users.id", index=True)
+    token_hash: str = Field(unique=True, index=True)
+    expires_at: datetime
+    used_at: Optional[datetime] = Field(default=None)
+    created_at: datetime = Field(default_factory=get_utc_now)

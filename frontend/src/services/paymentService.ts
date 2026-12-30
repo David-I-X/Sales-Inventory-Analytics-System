@@ -41,6 +41,17 @@ export const paymentService = {
     return resp.json();
   },
 
+  generateLazyQr: async (reference: string): Promise<PublicPaymentLink> => {
+    const resp = await fetch(`/api/v1/payments/public/links/${encodeURIComponent(reference)}/generate-qr`, {
+      method: 'POST',
+    });
+    if (!resp.ok) {
+      const err = await resp.json().catch(() => ({ detail: 'No se pudo generar el QR Bre-B.' }));
+      throw new Error(err.detail || 'No se pudo generar el QR Bre-B.');
+    }
+    return resp.json();
+  },
+
   confirmPublicWebhookDemo: async (reference: string, amount: number): Promise<{ status: string }> => {
     const resp = await fetch('/api/v1/payments/factus-pay/webhook', {
       method: 'POST',

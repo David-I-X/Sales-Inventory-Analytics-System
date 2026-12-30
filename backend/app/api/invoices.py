@@ -16,6 +16,7 @@ from app.models.accounting_entry import AccountingEntry
 from app.schemas.invoice import InvoiceCreate, InvoiceResponse
 from app.services.dian_service import dian_service
 from app.services.webhook_service import webhook_service
+from app.services.tax_retention_service import calculate_invoice_retentions
 
 router = APIRouter(dependencies=[Depends(require_module("dian_invoicing"))])
 
@@ -46,6 +47,17 @@ async def create_invoice(
         
     tax = subtotal * Decimal("0.19")
     total = subtotal + tax
+
+    acct_cfg = get_merged_module_settings("accounting", tenant.module_settings)
+    item_kind = "product" if any(getattr(i, "item_type", "service") == "product" for i in invoice_in.items) else "service"
+    retentions = calculate_invoice_retentions(
+        subtotal=subtotal,
+        total=total,
+        item_type=item_kind,
+        accounting_settings=acct_cfg,
+        apply_retefuente=invoice_in.apply_retefuente,
+        apply_reteica=invoice_in.apply_reteica,
+    )
     
     # Generate sequential invoice number using tenant's configured prefix (e.g., SETT-0001)
     dian_cfg = get_merged_module_settings("dian_invoicing", tenant.module_settings)
@@ -90,6 +102,9 @@ async def create_invoice(
         due_date=now + timedelta(days=due_days),
         amount_paid=Decimal("0.00"),
         payment_status="pending",
+        retefuente_amount=retentions["retefuente_amount"],
+        reteica_amount=retentions["reteica_amount"],
+        net_receivable=retentions["net_to_collect"],
     )
     
     session.add(invoice)

@@ -26,6 +26,9 @@ class Invoice(SQLModel, table=True):
     due_date: Optional[datetime] = Field(default=None)
     amount_paid: Decimal = Field(default=Decimal("0.00"), max_digits=12, decimal_places=2)
     payment_status: str = Field(default="pending", index=True)  # pending, partial, paid, overdue
+    retefuente_amount: Decimal = Field(default=Decimal("0.00"), max_digits=12, decimal_places=2)
+    reteica_amount: Decimal = Field(default=Decimal("0.00"), max_digits=12, decimal_places=2)
+    net_receivable: Optional[Decimal] = Field(default=None, max_digits=12, decimal_places=2)
     
     # Relationships
     contact: Optional["Contact"] = Relationship(back_populates="invoices")

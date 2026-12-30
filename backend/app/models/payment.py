@@ -53,4 +53,6 @@ class PaymentLink(SQLModel, table=True):
     expires_at: datetime = Field(default_factory=get_utc_now)
     paid_at: Optional[datetime] = Field(default=None)
     payment_id: Optional[int] = Field(default=None, index=True)
+    qr_payload: Optional[str] = Field(default=None)
+    qr_generated_at: Optional[datetime] = Field(default=None)
     created_at: datetime = Field(default_factory=get_utc_now)

@@ -40,6 +40,9 @@ class Settings(BaseSettings):
     FACTUS_NUMBERING_RANGE_ID: int = 389
     FACTUS_ENVIRONMENT: str = "sandbox"  # "sandbox", "production", or "simulation"
 
+    # Meta WhatsApp Cloud API
+    META_VERIFY_TOKEN: str = ""
+
     # Domain, HTTPS & CORS
     APP_DOMAIN: str = ""
     ALLOWED_ORIGINS: str = "*"

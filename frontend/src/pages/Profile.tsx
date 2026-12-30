@@ -1,10 +1,49 @@
+import { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../hooks/useTheme';
-import { IconUser, IconMoon, IconSun, IconLock, IconPalette, IconShield } from '@tabler/icons-react';
+import { api } from '../services/api';
+import { IconUser, IconMoon, IconSun, IconLock, IconPalette, IconShield, IconCheck, IconAlertCircle } from '@tabler/icons-react';
 
 export default function Profile() {
   const { user } = useAuth();
   const { theme, toggleTheme } = useTheme();
+  const [showPwdForm, setShowPwdForm] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [pwdSaving, setPwdSaving] = useState(false);
+  const [pwdError, setPwdError] = useState('');
+  const [pwdSuccess, setPwdSuccess] = useState('');
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPwdError('');
+    setPwdSuccess('');
+    if (newPassword.length < 8) {
+      setPwdError('La nueva contraseña debe tener al menos 8 caracteres.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPwdError('Las contraseñas nuevas no coinciden.');
+      return;
+    }
+    setPwdSaving(true);
+    try {
+      const res = await api.post<{ message: string }>('/auth/change-password', {
+        current_password: currentPassword,
+        new_password: newPassword,
+      });
+      setPwdSuccess(res.message);
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setShowPwdForm(false);
+    } catch (err: unknown) {
+      setPwdError(err instanceof Error ? err.message : 'No fue posible cambiar la contraseña.');
+    } finally {
+      setPwdSaving(false);
+    }
+  };
 
   const getInitials = (name?: string) => {
     if (!name) return 'U';
@@ -58,8 +97,14 @@ export default function Profile() {
               <span className="text-xs font-medium uppercase tracking-wider text-secondary block mb-1">
                 Rol Asignado
               </span>
-              <span className={`badge ${user.role === 'admin' ? 'badge-success' : 'badge-neutral'}`}>
-                {user.role === 'admin' ? 'Administrador' : 'Visualizador'}
+              <span className={`badge ${user.role === 'admin' ? 'badge-success' : user.role === 'accountant' ? 'badge-info' : 'badge-neutral'}`}>
+                {user.role === 'admin'
+                  ? 'Administrador'
+                  : user.role === 'accountant'
+                  ? 'Contador (Gratis)'
+                  : user.role === 'operator'
+                  ? 'Operador'
+                  : 'Visualizador'}
               </span>
             </div>
 
@@ -141,20 +186,77 @@ export default function Profile() {
             <h3 className="text-sm font-semibold text-primary">Seguridad</h3>
           </div>
         </div>
-        <div className="card-body">
+        <div className="card-body space-y-4">
           <div className="flex items-center justify-between gap-4">
             <div>
-              <p className="font-medium text-sm text-primary">Contraseña & Tokens</p>
+              <p className="font-medium text-sm text-primary">Contraseña &amp; Tokens</p>
               <p className="text-xs text-secondary mt-0.5">Protegido con JWT, Rotación y Anti Brute-force</p>
             </div>
-            <button 
+            <button
+              type="button"
               className="btn btn-secondary btn-sm flex items-center gap-1.5 shrink-0"
-              onClick={() => alert('Para cambiar contraseña contacte al administrador o utilice el flujo de recuperación.')}
+              onClick={() => {
+                setShowPwdForm((v) => !v);
+                setPwdError('');
+              }}
             >
               <IconLock size={15} />
-              <span>Gestionar</span>
+              <span>{showPwdForm ? 'Cerrar' : 'Cambiar clave'}</span>
             </button>
           </div>
+
+          {pwdSuccess && (
+            <div className="alert-banner alert-banner-success text-xs flex items-center gap-2">
+              <IconCheck size={15} className="shrink-0" />
+              <span>{pwdSuccess}</span>
+            </div>
+          )}
+          {pwdError && (
+            <div className="alert-banner alert-banner-danger text-xs flex items-center gap-2">
+              <IconAlertCircle size={15} className="shrink-0" />
+              <span>{pwdError}</span>
+            </div>
+          )}
+
+          {showPwdForm && (
+            <form onSubmit={handleChangePassword} className="space-y-3 pt-2 border-t border-[var(--border-subtle)]">
+              <div className="input-group !mb-0">
+                <label className="input-label">Contraseña actual</label>
+                <input
+                  type="password"
+                  required
+                  className="input h-9 text-sm"
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                />
+              </div>
+              <div className="input-group !mb-0">
+                <label className="input-label">Nueva contraseña (mín. 8 caracteres)</label>
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  className="input h-9 text-sm"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                />
+              </div>
+              <div className="input-group !mb-0">
+                <label className="input-label">Confirmar nueva contraseña</label>
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  className="input h-9 text-sm"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                />
+              </div>
+              <button type="submit" className="btn btn-primary btn-sm w-full" disabled={pwdSaving}>
+                {pwdSaving ? 'Actualizando...' : 'Guardar nueva contraseña'}
+              </button>
+            </form>
+          )}
         </div>
       </div>
       </div>

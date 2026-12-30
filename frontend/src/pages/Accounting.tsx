@@ -6,9 +6,11 @@ import {
   IconArrowDownLeft, 
   IconAlertTriangle, 
   IconFileSpreadsheet,
-  IconReceipt2
+  IconReceipt2,
+  IconLink
 } from '@tabler/icons-react';
 import { api } from '../services/api';
+import { tokenManager } from '../services/tokenManager';
 import type { AccountingDashboard, AccountingEntry } from '../types';
 
 export const Accounting: React.FC = () => {
@@ -26,8 +28,12 @@ export const Accounting: React.FC = () => {
     category: 'arriendo',
     amount: 0,
     description: '',
+    supplier_name: '',
+    supplier_nit: '',
+    reference_number: '',
     entry_date: new Date().toISOString().split('T')[0]
   });
+  const [portalCopied, setPortalCopied] = useState(false);
 
   const fetchData = async () => {
     try {
@@ -58,8 +64,12 @@ export const Accounting: React.FC = () => {
       setSaving(true);
       setError(null);
       await api.post<AccountingEntry>('/accounting/expenses', {
-        ...expenseData,
+        category: expenseData.category,
         amount: Number(expenseData.amount),
+        description: expenseData.description,
+        supplier_name: expenseData.supplier_name.trim() || undefined,
+        supplier_nit: expenseData.supplier_nit.trim() || undefined,
+        reference_number: expenseData.reference_number.trim() || undefined,
         entry_date: new Date(expenseData.entry_date).toISOString()
       });
       setShowExpenseModal(false);
@@ -67,6 +77,9 @@ export const Accounting: React.FC = () => {
         category: 'arriendo',
         amount: 0,
         description: '',
+        supplier_name: '',
+        supplier_nit: '',
+        reference_number: '',
         entry_date: new Date().toISOString().split('T')[0]
       });
       await fetchData();
@@ -80,22 +93,34 @@ export const Accounting: React.FC = () => {
 
   const handleExportCSV = async () => {
     try {
-      const response = await fetch('/api/v1/accounting/export', {
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token') || ''}`,
-          'x-api-key': localStorage.getItem('api_key') || ''
-        }
+      const token = tokenManager.getAccessToken();
+      const response = await fetch(`/api/v1/accounting/accountant-pack?format=csv&month=${dashboard?.current_month || ''}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
+      if (!response.ok) throw new Error('Error al exportar');
       const blob = await response.blob();
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `contabilidad_${dashboard?.current_month || 'mes'}.csv`;
+      a.download = `paquete_contador_puc_${dashboard?.current_month || 'mes'}.csv`;
       document.body.appendChild(a);
       a.click();
       a.remove();
+      window.URL.revokeObjectURL(url);
     } catch {
-      alert('Error al descargar el archivo CSV.');
+      alert('Error al descargar el Paquete Contador (CSV PUC).');
+    }
+  };
+
+  const handleCopyAccountantPortal = async () => {
+    try {
+      const res = await api.post<{ portal_url: string }>('/accounting/accountant-portal-link', {});
+      const fullUrl = `${window.location.origin}${res.portal_url}`;
+      await navigator.clipboard.writeText(fullUrl);
+      setPortalCopied(true);
+      setTimeout(() => setPortalCopied(false), 2500);
+    } catch {
+      alert('No fue posible generar el enlace del Portal Contador.');
     }
   };
 
@@ -170,12 +195,16 @@ export const Accounting: React.FC = () => {
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-2.5">
-          <button className="btn btn-secondary flex items-center gap-1.5" onClick={handleExportCSV}>
-            <IconFileSpreadsheet size={16} className="text-[var(--status-success-text)]" />
-            <span>Exportar para Contador (CSV)</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" className="btn btn-secondary flex items-center gap-1.5" onClick={handleCopyAccountantPortal}>
+            <IconLink size={16} />
+            <span>{portalCopied ? 'Link copiado' : 'Portal Contador'}</span>
           </button>
-          <button className="btn btn-primary flex items-center gap-1.5" onClick={() => setShowExpenseModal(true)}>
+          <button type="button" className="btn btn-secondary flex items-center gap-1.5" onClick={handleExportCSV}>
+            <IconFileSpreadsheet size={16} className="text-[var(--status-success-text)]" />
+            <span>Paquete PUC (CSV)</span>
+          </button>
+          <button type="button" className="btn btn-primary flex items-center gap-1.5" onClick={() => setShowExpenseModal(true)}>
             <IconPlus size={16} />
             <span>Registrar Gasto</span>
           </button>
@@ -471,15 +500,50 @@ export const Accounting: React.FC = () => {
                   />
                 </div>
 
-                <div className="input-group">
-                  <label className="input-label">Fecha del Gasto</label>
-                  <input
-                    type="date"
-                    required
-                    className="input font-mono"
-                    value={expenseData.entry_date}
-                    onChange={(e) => setExpenseData({ ...expenseData, entry_date: e.target.value })}
-                  />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="input-group">
+                    <label className="input-label">Proveedor / Tercero (Opcional)</label>
+                    <input
+                      type="text"
+                      className="input"
+                      placeholder="Ej. Juan Pérez / AWS"
+                      value={expenseData.supplier_name}
+                      onChange={(e) => setExpenseData({ ...expenseData, supplier_name: e.target.value })}
+                    />
+                  </div>
+                  <div className="input-group">
+                    <label className="input-label">NIT / Cédula (Opcional)</label>
+                    <input
+                      type="text"
+                      className="input font-mono"
+                      placeholder="Ej. 901234567-1"
+                      value={expenseData.supplier_nit}
+                      onChange={(e) => setExpenseData({ ...expenseData, supplier_nit: e.target.value })}
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="input-group">
+                    <label className="input-label">Fecha del Gasto</label>
+                    <input
+                      type="date"
+                      required
+                      className="input font-mono"
+                      value={expenseData.entry_date}
+                      onChange={(e) => setExpenseData({ ...expenseData, entry_date: e.target.value })}
+                    />
+                  </div>
+                  <div className="input-group">
+                    <label className="input-label">No. Soporte / Factura (Opcional)</label>
+                    <input
+                      type="text"
+                      className="input font-mono"
+                      placeholder="Ej. FE-1024"
+                      value={expenseData.reference_number}
+                      onChange={(e) => setExpenseData({ ...expenseData, reference_number: e.target.value })}
+                    />
+                  </div>
                 </div>
               </div>
 

@@ -20,7 +20,7 @@ class Tenant(SQLModel, table=True):
     webhook_secret: Optional[str] = Field(default=None)
     plan: str = Field(default="free")
     enabled_modules: List[str] = Field(
-        default_factory=lambda: ["dian_invoicing", "accounting", "ml_leads"],
+        default_factory=lambda: ["dian_invoicing", "accounting", "quotes", "crm_whatsapp"],
         sa_column=Column(JSON)
     )
     module_settings: Dict[str, Any] = Field(

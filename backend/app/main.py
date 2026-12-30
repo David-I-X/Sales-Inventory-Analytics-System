@@ -111,6 +111,17 @@ def startup_event():
         session.execute(text('CREATE INDEX IF NOT EXISTS idx_refresh_tokens_family ON public.refresh_tokens(family_id)'))
         session.execute(text('CREATE INDEX IF NOT EXISTS idx_refresh_tokens_user ON public.refresh_tokens(user_id)'))
         session.execute(text('CREATE INDEX IF NOT EXISTS idx_token_blacklist_jti ON public.token_blacklist(jti)'))
+        session.execute(text('''
+            CREATE TABLE IF NOT EXISTS public.password_reset_tokens (
+                id SERIAL PRIMARY KEY,
+                user_id INTEGER REFERENCES public.users(id),
+                token_hash VARCHAR UNIQUE NOT NULL,
+                expires_at TIMESTAMP NOT NULL,
+                used_at TIMESTAMP,
+                created_at TIMESTAMP DEFAULT NOW()
+            )
+        '''))
+        session.execute(text('CREATE INDEX IF NOT EXISTS idx_password_reset_tokens_hash ON public.password_reset_tokens(token_hash)'))
         
         session.execute(text('''
             CREATE TABLE IF NOT EXISTS public.quotes (
@@ -158,6 +169,13 @@ def startup_event():
             ALTER TABLE IF EXISTS public.invoices ADD COLUMN IF NOT EXISTS due_date TIMESTAMP;
             ALTER TABLE IF EXISTS public.invoices ADD COLUMN IF NOT EXISTS amount_paid NUMERIC(12,2) DEFAULT 0;
             ALTER TABLE IF EXISTS public.invoices ADD COLUMN IF NOT EXISTS payment_status VARCHAR DEFAULT 'pending';
+            ALTER TABLE IF EXISTS public.invoices ADD COLUMN IF NOT EXISTS retefuente_amount NUMERIC(12,2) DEFAULT 0;
+            ALTER TABLE IF EXISTS public.invoices ADD COLUMN IF NOT EXISTS reteica_amount NUMERIC(12,2) DEFAULT 0;
+            ALTER TABLE IF EXISTS public.invoices ADD COLUMN IF NOT EXISTS net_receivable NUMERIC(12,2);
+            ALTER TABLE IF EXISTS public.quotes ADD COLUMN IF NOT EXISTS version INTEGER DEFAULT 1;
+            ALTER TABLE IF EXISTS public.quotes ADD COLUMN IF NOT EXISTS approval_token VARCHAR;
+            ALTER TABLE IF EXISTS public.quotes ADD COLUMN IF NOT EXISTS approved_at TIMESTAMP;
+            ALTER TABLE IF EXISTS public.quotes ADD COLUMN IF NOT EXISTS approved_by_name VARCHAR;
         '''))
         session.execute(text('''
             CREATE TABLE IF NOT EXISTS public.payments (
@@ -190,8 +208,12 @@ def startup_event():
                 expires_at TIMESTAMP NOT NULL,
                 paid_at TIMESTAMP,
                 payment_id INTEGER,
+                qr_payload TEXT,
+                qr_generated_at TIMESTAMP,
                 created_at TIMESTAMP DEFAULT NOW()
             );
+            ALTER TABLE IF EXISTS public.payment_links ADD COLUMN IF NOT EXISTS qr_payload TEXT;
+            ALTER TABLE IF EXISTS public.payment_links ADD COLUMN IF NOT EXISTS qr_generated_at TIMESTAMP;
         '''))
         session.commit()
         
@@ -316,6 +338,19 @@ def startup_event():
                 ALTER TABLE IF EXISTS "{schema}".invoices ADD COLUMN IF NOT EXISTS due_date TIMESTAMP;
                 ALTER TABLE IF EXISTS "{schema}".invoices ADD COLUMN IF NOT EXISTS amount_paid NUMERIC(12,2) DEFAULT 0;
                 ALTER TABLE IF EXISTS "{schema}".invoices ADD COLUMN IF NOT EXISTS payment_status VARCHAR DEFAULT 'pending';
+                ALTER TABLE IF EXISTS "{schema}".invoices ADD COLUMN IF NOT EXISTS retefuente_amount NUMERIC(12,2) DEFAULT 0;
+                ALTER TABLE IF EXISTS "{schema}".invoices ADD COLUMN IF NOT EXISTS reteica_amount NUMERIC(12,2) DEFAULT 0;
+                ALTER TABLE IF EXISTS "{schema}".invoices ADD COLUMN IF NOT EXISTS net_receivable NUMERIC(12,2);
+                ALTER TABLE IF EXISTS "{schema}".quotes ADD COLUMN IF NOT EXISTS version INTEGER DEFAULT 1;
+                ALTER TABLE IF EXISTS "{schema}".quotes ADD COLUMN IF NOT EXISTS approval_token VARCHAR;
+                ALTER TABLE IF EXISTS "{schema}".quotes ADD COLUMN IF NOT EXISTS approved_at TIMESTAMP;
+                ALTER TABLE IF EXISTS "{schema}".quotes ADD COLUMN IF NOT EXISTS approved_by_name VARCHAR;
+                ALTER TABLE IF EXISTS "{schema}".accounting_entries ADD COLUMN IF NOT EXISTS reference_number VARCHAR;
+                ALTER TABLE IF EXISTS "{schema}".accounting_entries ADD COLUMN IF NOT EXISTS supplier_name VARCHAR;
+                ALTER TABLE IF EXISTS "{schema}".accounting_entries ADD COLUMN IF NOT EXISTS supplier_nit VARCHAR;
+                ALTER TABLE IF EXISTS "{schema}".accounting_entries ADD COLUMN IF NOT EXISTS retention_amount NUMERIC(12,2) DEFAULT 0;
+                ALTER TABLE IF EXISTS "{schema}".payment_links ADD COLUMN IF NOT EXISTS qr_payload TEXT;
+                ALTER TABLE IF EXISTS "{schema}".payment_links ADD COLUMN IF NOT EXISTS qr_generated_at TIMESTAMP;
 
                 CREATE TABLE IF NOT EXISTS "{schema}".payments (
                     id SERIAL PRIMARY KEY,

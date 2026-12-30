@@ -60,7 +60,7 @@ MODULE_CATALOG: Dict[str, ModuleDefinition] = {
         category="Ventas & Clientes",
         icon="IconBrandWhatsapp",
         dependencies=[],
-        default_enabled=False
+        default_enabled=True
     ),
     "quotes": ModuleDefinition(
         slug="quotes",
@@ -78,7 +78,7 @@ MODULE_CATALOG: Dict[str, ModuleDefinition] = {
         category="Inteligencia Artificial",
         icon="IconFlame",
         dependencies=[],
-        default_enabled=True
+        default_enabled=False
     ),
     "ml_inventory": ModuleDefinition(
         slug="ml_inventory",

@@ -5,13 +5,16 @@ Protegido por el guard modular require_module("quotes").
 from typing import List, Optional
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
-from fastapi import APIRouter, Depends, HTTPException, Query, BackgroundTasks
+import re
+import secrets
+from fastapi import APIRouter, Depends, HTTPException, Query, BackgroundTasks, Response
 from sqlmodel import Session, select
 from sqlalchemy import text
 from app.core.database import get_session
-from app.core.tenant import get_tenant_by_api_key
+from app.core.tenant import ensure_tenant_schema_tables, get_tenant_by_api_key
 from app.core.module_guard import require_module
 from app.core.modules import get_merged_module_settings
+from app.core.config import settings
 from app.models.tenant import Tenant
 from app.models.contact import Contact
 from app.models.quote import Quote
@@ -19,19 +22,56 @@ from app.models.invoice import Invoice
 from app.models.product import Product
 from app.models.inventory_movement import InventoryMovement
 from app.models.accounting_entry import AccountingEntry
-from app.models.payment import Payment
-from app.services.factus_pay_service import compute_payment_status
+from app.models.payment import Payment, PaymentLink
+from app.services.factus_pay_service import build_factus_pay_link_data, compute_payment_status
+from app.services.quote_pdf_service import render_quote_pdf
 from app.schemas.quote import (
     QuoteCreate,
     QuoteUpdate,
     QuoteStatusUpdate,
     QuoteResponse,
-    ConvertToInvoiceResponse
+    ConvertToInvoiceResponse,
+    PublicQuoteApproveRequest,
+    PublicQuoteApproveResponse,
+    PublicQuoteResponse,
 )
 from app.services.dian_service import dian_service
 from app.services.webhook_service import webhook_service
 
-router = APIRouter(dependencies=[Depends(require_module("quotes"))])
+router = APIRouter()
+QUOTES_GUARD = [Depends(require_module("quotes"))]
+
+
+def _ensure_approval_token(quote: Quote, tenant_id: int) -> str:
+    if not quote.approval_token:
+        quote.approval_token = f"APR-{tenant_id}-{secrets.token_hex(8)}"
+    return quote.approval_token
+
+
+def _to_quote_response(quote: Quote, tenant_id: int, contact_name: Optional[str] = None) -> QuoteResponse:
+    token = _ensure_approval_token(quote, tenant_id)
+    resp = QuoteResponse.model_validate(quote.model_dump())
+    resp.contact_name = contact_name
+    resp.version = quote.version or 1
+    resp.approval_token = token
+    resp.approval_url = f"/aprobar/{token}"
+    return resp
+
+
+def _resolve_tenant_and_quote_by_token(session: Session, approval_token: str):
+    match = re.match(r"^APR-(\d+)-([a-f0-9]+)$", approval_token.strip())
+    if not match:
+        return None, None
+    tenant_id = int(match.group(1))
+    tenant = session.get(Tenant, tenant_id)
+    if not tenant or not tenant.is_active:
+        return None, None
+    ensure_tenant_schema_tables(tenant.schema_name, session)
+    session.execute(text(f"SET search_path TO {tenant.schema_name}, public"))
+    quote = session.exec(
+        select(Quote).where(Quote.approval_token == approval_token.strip())
+    ).first()
+    return tenant, quote
 
 def _calculate_totals(items: list, tax_rate: Decimal, discount: Decimal):
     """Calcula subtotales, impuestos y totales de una lista de ítems."""
@@ -69,8 +109,8 @@ def _calculate_totals(items: list, tax_rate: Decimal, discount: Decimal):
     return subtotal, tax, total, serialized_items
 
 
-@router.post("", response_model=QuoteResponse, include_in_schema=False)
-@router.post("/", response_model=QuoteResponse)
+@router.post("", response_model=QuoteResponse, include_in_schema=False, dependencies=QUOTES_GUARD)
+@router.post("/", response_model=QuoteResponse, dependencies=QUOTES_GUARD)
 def create_quote(
     quote_in: QuoteCreate,
     tenant: Tenant = Depends(get_tenant_by_api_key),
@@ -124,19 +164,19 @@ def create_quote(
         notes=quote_in.notes,
         issued_at=now,
         valid_until=valid_until,
-        updated_at=now
+        updated_at=now,
+        version=1,
+        approval_token=f"APR-{tenant.id}-{secrets.token_hex(8)}",
     )
 
     session.add(quote)
     session.commit()
 
-    resp = QuoteResponse.model_validate(quote.model_dump())
-    resp.contact_name = contact_name
-    return resp
+    return _to_quote_response(quote, tenant.id, contact_name)
 
 
-@router.get("", response_model=List[QuoteResponse], include_in_schema=False)
-@router.get("/", response_model=List[QuoteResponse])
+@router.get("", response_model=List[QuoteResponse], include_in_schema=False, dependencies=QUOTES_GUARD)
+@router.get("/", response_model=List[QuoteResponse], dependencies=QUOTES_GUARD)
 def list_quotes(
     status: Optional[str] = Query(None, description="Filtrar por estado (draft, sent, approved, rejected, invoiced)"),
     search: Optional[str] = Query(None, description="Búsqueda por número o título"),
@@ -169,14 +209,12 @@ def list_quotes(
             if not (match_number or match_title or match_contact):
                 continue
                 
-        resp = QuoteResponse.model_validate(q.model_dump())
-        resp.contact_name = contacts_map.get(q.contact_id)
-        results.append(resp)
+        results.append(_to_quote_response(q, tenant.id, contacts_map.get(q.contact_id)))
         
     return results
 
 
-@router.get("/{quote_id}", response_model=QuoteResponse)
+@router.get("/{quote_id}", response_model=QuoteResponse, dependencies=QUOTES_GUARD)
 def get_quote(
     quote_id: int,
     tenant: Tenant = Depends(get_tenant_by_api_key),
@@ -198,7 +236,7 @@ def get_quote(
     return resp
 
 
-@router.put("/{quote_id}", response_model=QuoteResponse)
+@router.put("/{quote_id}", response_model=QuoteResponse, dependencies=QUOTES_GUARD)
 def update_quote(
     quote_id: int,
     quote_in: QuoteUpdate,
@@ -259,15 +297,19 @@ def update_quote(
         quote.tax = tax
         quote.total = total
         quote.items = serialized_items
+        quote.version = (quote.version or 1) + 1
     else:
         # Recalcular con los ítems existentes en caso de cambio de tasa o descuento
         subtotal, tax, total, _ = _calculate_totals(
             quote.items, tax_rate, discount
         )
+        if quote_in.tax_rate is not None or quote_in.discount is not None:
+            quote.version = (quote.version or 1) + 1
         quote.subtotal = subtotal
         quote.tax = tax
         quote.total = total
 
+    _ensure_approval_token(quote, tenant.id)
     quote.updated_at = datetime.now(timezone.utc)
 
     session.add(quote)
@@ -279,12 +321,10 @@ def update_quote(
         if c:
             contact_name = c.name
 
-    resp = QuoteResponse.model_validate(quote.model_dump())
-    resp.contact_name = contact_name
-    return resp
+    return _to_quote_response(quote, tenant.id, contact_name)
 
 
-@router.patch("/{quote_id}/status", response_model=QuoteResponse)
+@router.patch("/{quote_id}/status", response_model=QuoteResponse, dependencies=QUOTES_GUARD)
 def update_quote_status(
     quote_id: int,
     status_in: QuoteStatusUpdate,
@@ -324,7 +364,7 @@ def update_quote_status(
     return resp
 
 
-@router.post("/{quote_id}/convert-to-invoice", response_model=ConvertToInvoiceResponse)
+@router.post("/{quote_id}/convert-to-invoice", response_model=ConvertToInvoiceResponse, dependencies=QUOTES_GUARD)
 async def convert_quote_to_invoice(
     quote_id: int,
     background_tasks: BackgroundTasks,
@@ -524,4 +564,230 @@ async def convert_quote_to_invoice(
         total=invoice.total,
         cufe=invoice.cufe,
         message=f"Cotización {quote.quote_number} convertida exitosamente a Factura DIAN {official_number}."
+    )
+
+
+@router.get("/{quote_id}/pdf", dependencies=QUOTES_GUARD)
+def download_quote_pdf(
+    quote_id: int,
+    tenant: Tenant = Depends(get_tenant_by_api_key),
+    session: Session = Depends(get_session),
+):
+    """Genera y descarga el PDF corporativo de la cotización."""
+    quote = session.get(Quote, quote_id)
+    if not quote:
+        raise HTTPException(status_code=404, detail="Cotización no encontrada.")
+    contact_name = "Cliente"
+    if quote.contact_id:
+        contact = session.get(Contact, quote.contact_id)
+        if contact:
+            contact_name = contact.name
+    quotes_cfg = get_merged_module_settings("quotes", tenant.module_settings)
+    pdf_bytes = render_quote_pdf(
+        quote_data={
+            "quote_number": quote.quote_number,
+            "version": quote.version or 1,
+            "title": quote.title,
+            "contact_name": contact_name,
+            "status": quote.status,
+            "issued_at": quote.issued_at.isoformat() if quote.issued_at else "",
+            "valid_until": quote.valid_until.isoformat() if quote.valid_until else "",
+            "subtotal": float(quote.subtotal),
+            "discount": float(quote.discount),
+            "tax": float(quote.tax),
+            "total": float(quote.total),
+            "terms": quote.terms,
+            "notes": quote.notes,
+            "items": quote.items or [],
+        },
+        company_data={
+            "name": tenant.name,
+            "company_nit": quotes_cfg.get("company_nit", ""),
+            "company_phone": quotes_cfg.get("company_phone", ""),
+            "bank_account_info": quotes_cfg.get("bank_account_info", ""),
+        },
+    )
+    filename = f"{quote.quote_number}-v{quote.version or 1}.pdf"
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.get("/public/{approval_token}", response_model=PublicQuoteResponse)
+def get_public_quote(
+    approval_token: str,
+    session: Session = Depends(get_session),
+):
+    """Consulta pública (sin login) de una cotización para /aprobar/:token."""
+    tenant, quote = _resolve_tenant_and_quote_by_token(session, approval_token)
+    if not tenant or not quote:
+        raise HTTPException(status_code=404, detail="Cotización no encontrada o enlace inválido.")
+
+    contact_name = None
+    if quote.contact_id:
+        c = session.get(Contact, quote.contact_id)
+        if c:
+            contact_name = c.name
+
+    quotes_cfg = get_merged_module_settings("quotes", tenant.module_settings)
+    active_link = session.exec(
+        select(PaymentLink)
+        .where(PaymentLink.quote_id == quote.id, PaymentLink.status == "pending")
+        .order_by(PaymentLink.id.desc())
+    ).first()
+
+    return PublicQuoteResponse(
+        quote_number=quote.quote_number,
+        version=quote.version or 1,
+        title=quote.title,
+        status=quote.status,
+        tenant_name=tenant.name,
+        company_nit=quotes_cfg.get("company_nit") or None,
+        company_phone=quotes_cfg.get("company_phone") or None,
+        bank_account_info=quotes_cfg.get("bank_account_info") or None,
+        contact_name=contact_name,
+        subtotal=float(quote.subtotal),
+        tax_rate=float(quote.tax_rate),
+        tax=float(quote.tax),
+        discount=float(quote.discount),
+        total=float(quote.total),
+        items=quote.items or [],
+        terms=quote.terms,
+        notes=quote.notes,
+        issued_at=quote.issued_at,
+        valid_until=quote.valid_until,
+        approved_at=quote.approved_at,
+        approved_by_name=quote.approved_by_name,
+        pdf_url=f"/api/v1/quotes/public/{approval_token}/pdf",
+        advance_payment_url=active_link.payment_url if active_link else None,
+        advance_payment_reference=active_link.reference if active_link else None,
+    )
+
+
+@router.get("/public/{approval_token}/pdf")
+def download_public_quote_pdf(
+    approval_token: str,
+    session: Session = Depends(get_session),
+):
+    """Descarga pública del PDF corporativo de la cotización."""
+    tenant, quote = _resolve_tenant_and_quote_by_token(session, approval_token)
+    if not tenant or not quote:
+        raise HTTPException(status_code=404, detail="Cotización no encontrada o enlace inválido.")
+    contact_name = "Cliente"
+    if quote.contact_id:
+        c = session.get(Contact, quote.contact_id)
+        if c:
+            contact_name = c.name
+    quotes_cfg = get_merged_module_settings("quotes", tenant.module_settings)
+    pdf_bytes = render_quote_pdf(
+        quote_data={
+            "quote_number": quote.quote_number,
+            "version": quote.version or 1,
+            "title": quote.title,
+            "contact_name": contact_name,
+            "status": quote.status,
+            "issued_at": quote.issued_at.isoformat() if quote.issued_at else "",
+            "valid_until": quote.valid_until.isoformat() if quote.valid_until else "",
+            "subtotal": float(quote.subtotal),
+            "discount": float(quote.discount),
+            "tax": float(quote.tax),
+            "total": float(quote.total),
+            "terms": quote.terms,
+            "notes": quote.notes,
+            "items": quote.items or [],
+        },
+        company_data={
+            "name": tenant.name,
+            "company_nit": quotes_cfg.get("company_nit", ""),
+            "company_phone": quotes_cfg.get("company_phone", ""),
+            "bank_account_info": quotes_cfg.get("bank_account_info", ""),
+        },
+    )
+    filename = f"{quote.quote_number}-v{quote.version or 1}.pdf"
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.post("/public/{approval_token}/approve", response_model=PublicQuoteApproveResponse)
+def approve_public_quote(
+    approval_token: str,
+    payload: PublicQuoteApproveRequest,
+    session: Session = Depends(get_session),
+):
+    """Aprueba una cotización públicamente (idempotente) y opcionalmente genera link de anticipo 50%."""
+    tenant, quote = _resolve_tenant_and_quote_by_token(session, approval_token)
+    if not tenant or not quote:
+        raise HTTPException(status_code=404, detail="Cotización no encontrada o enlace inválido.")
+    if quote.status == "invoiced":
+        raise HTTPException(status_code=400, detail="Esta cotización ya fue facturada.")
+
+    now = datetime.now(timezone.utc)
+    if quote.status != "approved":
+        quote.status = "approved"
+        quote.approved_at = now
+        quote.approved_by_name = payload.approved_by_name.strip()
+        quote.updated_at = now
+        session.add(quote)
+        session.flush()
+
+    payment_ref = None
+    payment_url = None
+    advance_amount = None
+
+    if payload.generate_advance_link and float(quote.total) > 0:
+        existing_link = session.exec(
+            select(PaymentLink)
+            .where(PaymentLink.quote_id == quote.id, PaymentLink.status == "pending")
+            .order_by(PaymentLink.id.desc())
+        ).first()
+        if existing_link:
+            payment_ref = existing_link.reference
+            payment_url = existing_link.payment_url
+            advance_amount = float(existing_link.amount)
+        else:
+            adv_dec = (Decimal(str(quote.total)) * Decimal(str(payload.advance_percentage)) / Decimal("100")).quantize(Decimal("0.01"))
+            dian_cfg = get_merged_module_settings("dian_invoicing", tenant.module_settings)
+            link_data = build_factus_pay_link_data(
+                tenant_id=tenant.id,
+                doc_code=quote.quote_number,
+                amount=adv_dec,
+                description=f"Anticipo {payload.advance_percentage}% {quote.quote_number} - {quote.title}",
+                dian_settings=dian_cfg,
+                app_domain=settings.APP_DOMAIN,
+                expires_in_hours=72,
+                now=now,
+            )
+            new_link = PaymentLink(
+                reference=link_data["reference"],
+                provider="factus_pay",
+                contact_id=quote.contact_id,
+                quote_id=quote.id,
+                amount=adv_dec,
+                currency="COP",
+                description=link_data["description"],
+                payment_url=link_data["payment_url"],
+                status="pending",
+                expires_at=link_data["expires_at"],
+                created_at=now,
+            )
+            session.add(new_link)
+            payment_ref = new_link.reference
+            payment_url = new_link.payment_url
+            advance_amount = float(adv_dec)
+
+    session.commit()
+    return PublicQuoteApproveResponse(
+        quote_number=quote.quote_number,
+        version=quote.version or 1,
+        status=quote.status,
+        approved_by_name=quote.approved_by_name or payload.approved_by_name.strip(),
+        approved_at=quote.approved_at or now,
+        payment_reference=payment_ref,
+        payment_url=payment_url,
+        advance_amount=advance_amount,
     )

@@ -25,7 +25,7 @@ class UserCreate(BaseModel):
     email: str
     password: str
     full_name: str
-    role: str = "viewer"  # 'admin' | 'viewer'
+    role: str = "viewer"  # 'admin' | 'operator' | 'viewer' | 'accountant'
 
 
 class UserResponse(BaseModel):
@@ -75,3 +75,26 @@ class RefreshRequest(BaseModel):
 class MessageResponse(BaseModel):
     """Respuesta simple de mensaje."""
     message: str
+
+
+class ChangePasswordRequest(BaseModel):
+    """Cambio de contraseña para usuario autenticado."""
+    current_password: str
+    new_password: str
+
+
+class ForgotPasswordRequest(BaseModel):
+    """Solicitud de recuperación de contraseña."""
+    email: str
+
+
+class ForgotPasswordResponse(BaseModel):
+    """Respuesta segura de solicitud de recuperación."""
+    message: str
+    reset_token: Optional[str] = None
+
+
+class ResetPasswordRequest(BaseModel):
+    """Restablecimiento de contraseña mediante token temporal."""
+    token: str
+    new_password: str

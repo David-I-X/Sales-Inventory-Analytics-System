@@ -1,6 +1,7 @@
 """
 factus_pay_service.py — Lógica pura de Cartera (CxC), Anticipos y Links de Pago Factus Pay.
 """
+import math
 import re
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -9,6 +10,38 @@ from typing import Any, Dict, Optional
 
 from app.core.config import settings
 from app.core.modules import get_merged_module_settings
+
+FACTUS_PAY_MIN_AMOUNT = Decimal("5000.00")
+FACTUS_PAY_MAX_AMOUNT = Decimal("12100000.00")  # Tope normativo Bre-B 1.000 UVB (2026)
+FACTUS_PAY_RECAUDO_FEE_COP = 800
+FACTUS_PAY_QR_FEE_COP = 35
+
+
+def evaluate_payment_rail(amount: Decimal) -> Dict[str, Any]:
+    """Determina el riel de cobro óptimo según el tope de Bre-B / Factus Pay ($12.1M)."""
+    amt = Decimal(str(amount or 0)).quantize(Decimal("0.01"))
+    if amt <= FACTUS_PAY_MAX_AMOUNT:
+        return {
+            "rail": "factus_pay_breb",
+            "supports_qr": True,
+            "fee_cop": FACTUS_PAY_RECAUDO_FEE_COP + FACTUS_PAY_QR_FEE_COP,
+            "max_qr_amount": float(FACTUS_PAY_MAX_AMOUNT),
+            "suggested_splits": 1,
+            "message": "Elegible para QR Bre-B Factus Pay (tarifa plana $835 + IVA).",
+        }
+
+    splits = max(2, int(math.ceil(float(amt / FACTUS_PAY_MAX_AMOUNT))))
+    return {
+        "rail": "b2b_transfer_or_split",
+        "supports_qr": False,
+        "fee_cop": 0,
+        "max_qr_amount": float(FACTUS_PAY_MAX_AMOUNT),
+        "suggested_splits": splits,
+        "message": (
+            f"El monto supera el tope Bre-B de $12.100.000 COP. "
+            f"Usa transferencia bancaria directa o divide el pago en {splits} abonos."
+        ),
+    }
 
 
 def ensure_utc(dt: datetime) -> datetime:

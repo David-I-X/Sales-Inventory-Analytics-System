@@ -75,6 +75,14 @@ class PublicPaymentLinkResponse(BaseModel):
     expires_at: datetime
     paid_at: Optional[datetime] = None
     environment: str = "sandbox"
+    qr_payload: Optional[str] = None
+    qr_generated_at: Optional[datetime] = None
+    payment_rail: str = "factus_pay_breb"
+    supports_qr: bool = True
+    max_qr_amount: float = 12100000.0
+    suggested_splits: int = 1
+    rail_message: Optional[str] = None
+    bank_account_info: Optional[str] = None
 
 
 class ConfirmPaymentLinkRequest(BaseModel):

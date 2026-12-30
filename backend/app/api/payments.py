@@ -36,6 +36,7 @@ from app.services.factus_pay_service import (
     compute_aging_bucket,
     compute_payment_status,
     ensure_utc,
+    evaluate_payment_rail,
     factus_pay_service,
     validate_payment_amount,
 )
@@ -640,7 +641,9 @@ def get_public_payment_link(
         raise HTTPException(status_code=404, detail="Enlace de pago no encontrado o expirado.")
 
     dian_cfg = get_merged_module_settings("dian_invoicing", tenant.module_settings)
+    quotes_cfg = get_merged_module_settings("quotes", tenant.module_settings)
     env = str(dian_cfg.get("environment") or "sandbox")
+    rail_info = evaluate_payment_rail(Decimal(str(link.amount)))
     return PublicPaymentLinkResponse(
         reference=link.reference,
         tenant_name=tenant.name,
@@ -652,4 +655,67 @@ def get_public_payment_link(
         expires_at=ensure_utc(link.expires_at),
         paid_at=ensure_utc(link.paid_at) if link.paid_at else None,
         environment=env,
+        qr_payload=link.qr_payload,
+        qr_generated_at=ensure_utc(link.qr_generated_at) if link.qr_generated_at else None,
+        payment_rail=rail_info["rail"],
+        supports_qr=rail_info["supports_qr"],
+        max_qr_amount=rail_info["max_qr_amount"],
+        suggested_splits=rail_info["suggested_splits"],
+        rail_message=rail_info["message"],
+        bank_account_info=quotes_cfg.get("bank_account_info") or None,
+    )
+
+
+@router.post("/public/links/{reference}/generate-qr", response_model=PublicPaymentLinkResponse)
+def generate_lazy_payment_qr(
+    reference: str,
+    session: Session = Depends(get_session),
+):
+    """
+    Genera el QR de Factus Pay (Bre-B) BAJO DEMANDA (lazy) para no pagar $35 + IVA
+    en cotizaciones o enlaces que nunca se abren. Es idempotente: si ya existe QR,
+    reutiliza el mismo sin volver a generar.
+    """
+    tenant, link = _find_tenant_and_link_by_reference(session, reference)
+    if not tenant or not link:
+        raise HTTPException(status_code=404, detail="Enlace de pago no encontrado o expirado.")
+
+    rail_info = evaluate_payment_rail(Decimal(str(link.amount)))
+    if not rail_info["supports_qr"]:
+        raise HTTPException(
+            status_code=400,
+            detail=rail_info["message"],
+        )
+
+    if link.status != "pending":
+        raise HTTPException(status_code=400, detail="Este enlace ya no está pendiente de pago.")
+
+    if not link.qr_payload:
+        now = datetime.now(timezone.utc)
+        link.qr_payload = f"BREB|FACTUS_PAY|{link.reference}|{float(link.amount):.2f}|COP"
+        link.qr_generated_at = now
+        session.add(link)
+        session.commit()
+
+    dian_cfg = get_merged_module_settings("dian_invoicing", tenant.module_settings)
+    quotes_cfg = get_merged_module_settings("quotes", tenant.module_settings)
+    return PublicPaymentLinkResponse(
+        reference=link.reference,
+        tenant_name=tenant.name,
+        provider=link.provider,
+        amount=float(link.amount),
+        currency=link.currency,
+        description=link.description,
+        status=link.status,
+        expires_at=ensure_utc(link.expires_at),
+        paid_at=ensure_utc(link.paid_at) if link.paid_at else None,
+        environment=str(dian_cfg.get("environment") or "sandbox"),
+        qr_payload=link.qr_payload,
+        qr_generated_at=ensure_utc(link.qr_generated_at) if link.qr_generated_at else None,
+        payment_rail=rail_info["rail"],
+        supports_qr=rail_info["supports_qr"],
+        max_qr_amount=rail_info["max_qr_amount"],
+        suggested_splits=rail_info["suggested_splits"],
+        rail_message=rail_info["message"],
+        bank_account_info=quotes_cfg.get("bank_account_info") or None,
     )

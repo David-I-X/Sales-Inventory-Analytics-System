@@ -19,6 +19,10 @@ class AccountingEntry(SQLModel, table=True):
     # Traceability
     reference_type: Optional[str] = None    # invoice, purchase, manual
     reference_id: Optional[int] = None
+    reference_number: Optional[str] = None
+    supplier_name: Optional[str] = None
+    supplier_nit: Optional[str] = None
+    retention_amount: Decimal = Field(default=Decimal("0.00"), max_digits=12, decimal_places=2)
     
     entry_date: datetime = Field(default_factory=get_utc_now, index=True)
     created_by: Optional[str] = None

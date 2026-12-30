@@ -4,7 +4,7 @@ Endpoints de autenticación y gestión de usuarios.
 import logging
 import re
 import secrets
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException, status, Request
 from sqlmodel import Session, select
 from sqlalchemy import func
@@ -12,12 +12,12 @@ from sqlalchemy import func
 from app.core.database import get_session, engine
 from app.core.config import settings
 from app.core.auth import (
-    hash_password, authenticate_user, create_access_token,
+    hash_password, verify_password, authenticate_user, create_access_token,
     create_refresh_token, rotate_refresh_token, get_current_user,
     get_current_admin, _hash_token
 )
 from app.core.token_blacklist import token_blacklist
-from app.models.user import User, RefreshToken
+from app.models.user import User, RefreshToken, PasswordResetToken
 from app.models.tenant import Tenant
 from app.schemas.tenant import TenantCreate
 from app.api.tenants import register_tenant
@@ -25,6 +25,8 @@ from app.schemas.user import (
     UserLogin, UserRegister, UserCreate, UserResponse,
     TokenPair, RefreshRequest, MessageResponse,
     CompanySignupRequest, CompanySignupResponse,
+    ChangePasswordRequest, ForgotPasswordRequest,
+    ForgotPasswordResponse, ResetPasswordRequest,
 )
 
 logger = logging.getLogger(__name__)
@@ -194,13 +196,12 @@ def signup_company(payload: CompanySignupRequest, session: Session = Depends(get
             "dian_invoicing",
             "accounting",
             "quotes",
+            "crm_whatsapp",
             "inventory",
             "purchases",
-            "ml_leads",
-            "ml_inventory",
         ]
     else:
-        enabled_modules = ["dian_invoicing", "accounting", "quotes", "ml_leads"]
+        enabled_modules = ["dian_invoicing", "accounting", "quotes", "crm_whatsapp"]
 
     tenant = register_tenant(
         TenantCreate(
@@ -252,6 +253,122 @@ def get_me(
     return resp
 
 
+ALLOWED_ROLES = {"admin", "operator", "viewer", "accountant"}
+
+
+def _revoke_user_refresh_tokens(user_id: int, session: Session) -> None:
+    refresh_tokens = session.exec(
+        select(RefreshToken).where(
+            RefreshToken.user_id == user_id,
+            RefreshToken.is_revoked == False
+        )
+    ).all()
+    for rt in refresh_tokens:
+        rt.is_revoked = True
+        session.add(rt)
+
+
+@router.post("/change-password", response_model=MessageResponse)
+def change_password(
+    payload: ChangePasswordRequest,
+    current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    """Cambia la contraseña del usuario autenticado y revoca sus sesiones refresh."""
+    if not verify_password(payload.current_password, current_user.hashed_password):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="La contraseña actual es incorrecta.",
+        )
+    if len(payload.new_password) < 8:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="La nueva contraseña debe tener al menos 8 caracteres.",
+        )
+    if payload.new_password == payload.current_password:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="La nueva contraseña debe ser diferente a la actual.",
+        )
+
+    current_user.hashed_password = hash_password(payload.new_password)
+    session.add(current_user)
+    _revoke_user_refresh_tokens(current_user.id, session)
+    session.commit()
+    logger.info(f"[Auth] Contraseña actualizada para {current_user.email}")
+    return MessageResponse(message="Contraseña actualizada exitosamente. Tus demás sesiones fueron cerradas.")
+
+
+@router.post("/forgot-password", response_model=ForgotPasswordResponse)
+def forgot_password(
+    payload: ForgotPasswordRequest,
+    session: Session = Depends(get_session),
+):
+    """Genera un token de recuperación de un solo uso válido por 30 minutos."""
+    clean_email = payload.email.strip().lower()
+    user = session.exec(
+        select(User).where(func.lower(User.email) == clean_email)
+    ).first()
+
+    raw_token = None
+    if user and user.is_active:
+        raw_token = secrets.token_urlsafe(32)
+        reset_entry = PasswordResetToken(
+            user_id=user.id,
+            token_hash=_hash_token(raw_token),
+            expires_at=datetime.now(timezone.utc) + timedelta(minutes=30),
+        )
+        session.add(reset_entry)
+        session.commit()
+        logger.info(f"[Auth] Token de recuperación generado para {user.email}")
+
+    # No revelar si el email existe en entornos productivos con correo configurado
+    return ForgotPasswordResponse(
+        message="Si el correo está registrado, se generó un código temporal de recuperación válido por 30 minutos.",
+        reset_token=raw_token if settings.FACTUS_ENVIRONMENT != "production" else None,
+    )
+
+
+@router.post("/reset-password", response_model=MessageResponse)
+def reset_password(
+    payload: ResetPasswordRequest,
+    session: Session = Depends(get_session),
+):
+    """Restablece la contraseña usando un token temporal de un solo uso."""
+    if len(payload.new_password) < 8:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="La nueva contraseña debe tener al menos 8 caracteres.",
+        )
+
+    token_hash = _hash_token(payload.token.strip())
+    entry = session.exec(
+        select(PasswordResetToken).where(PasswordResetToken.token_hash == token_hash)
+    ).first()
+    now = datetime.now(timezone.utc)
+    if not entry or entry.used_at is not None:
+        raise HTTPException(status_code=400, detail="Token de recuperación inválido o ya utilizado.")
+
+    expires_at = entry.expires_at if entry.expires_at.tzinfo else entry.expires_at.replace(tzinfo=timezone.utc)
+    if expires_at < now:
+        raise HTTPException(status_code=400, detail="El token de recuperación ha expirado.")
+
+    user = session.get(User, entry.user_id)
+    if not user or not user.is_active:
+        raise HTTPException(status_code=400, detail="Usuario inválido o inactivo.")
+
+    user.hashed_password = hash_password(payload.new_password)
+    user.failed_login_attempts = 0
+    user.locked_until = None
+    entry.used_at = now
+    session.add(user)
+    session.add(entry)
+    _revoke_user_refresh_tokens(user.id, session)
+    session.commit()
+    logger.info(f"[Auth] Contraseña restablecida para {user.email}")
+    return MessageResponse(message="Contraseña restablecida exitosamente. Ya puedes iniciar sesión.")
+
+
 @router.post("/admin/users", response_model=UserResponse)
 def create_user(
     user_in: UserCreate,
@@ -261,6 +378,11 @@ def create_user(
     """
     Admin crea un usuario adicional para su tenant.
     """
+    if user_in.role not in ALLOWED_ROLES:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Rol inválido. Roles permitidos: {', '.join(sorted(ALLOWED_ROLES))}",
+        )
     # Verificar email único
     if session.exec(select(User).where(User.email == user_in.email)).first():
         raise HTTPException(status_code=400, detail="Email ya registrado")

@@ -2,7 +2,7 @@ export interface User {
   id: number;
   email: string;
   full_name: string;
-  role: 'admin' | 'viewer';
+  role: 'admin' | 'operator' | 'viewer' | 'accountant';
   tenant_id: number;
   tenant_name?: string;
   enabled_modules?: string[];
@@ -245,6 +245,10 @@ export interface AccountingEntry {
   description: string;
   reference_type: string | null;
   reference_id: number | null;
+  reference_number?: string | null;
+  supplier_name?: string | null;
+  supplier_nit?: string | null;
+  retention_amount?: number;
   entry_date: string;
   created_by: string | null;
   created_at: string;
@@ -318,6 +322,71 @@ export interface Quote {
   updated_at: string;
   invoice_id?: number | null;
   invoice_number?: string | null;
+  version?: number;
+  approval_token?: string | null;
+  approval_url?: string | null;
+  approved_at?: string | null;
+  approved_by_name?: string | null;
+}
+
+export interface PublicQuoteData {
+  quote_number: string;
+  version: number;
+  title: string;
+  status: string;
+  tenant_name: string;
+  company_nit?: string | null;
+  company_phone?: string | null;
+  bank_account_info?: string | null;
+  contact_name?: string | null;
+  subtotal: number;
+  tax_rate: number;
+  tax: number;
+  discount: number;
+  total: number;
+  items: QuoteItem[];
+  terms?: string | null;
+  notes?: string | null;
+  issued_at: string;
+  valid_until: string;
+  approved_at?: string | null;
+  approved_by_name?: string | null;
+  pdf_url: string;
+  advance_payment_url?: string | null;
+  advance_payment_reference?: string | null;
+}
+
+export interface AccountantPackRow {
+  fecha: string;
+  tipo_comprobante: string;
+  numero_documento: string;
+  tercero_nombre: string;
+  tercero_nit: string;
+  cuenta_puc: string;
+  descripcion: string;
+  debito: number;
+  credito: number;
+  base_iva: number;
+  retefuente: number;
+  reteica: number;
+  neto: number;
+}
+
+export interface AccountantPackResponse {
+  tenant_name: string;
+  month: string;
+  summary: {
+    sales_subtotal: number;
+    iva_generated: number;
+    retefuente: number;
+    reteica: number;
+    collected: number;
+    expenses: number;
+    net_cash: number;
+    rows_count: number;
+  };
+  rows: AccountantPackRow[];
+  csv_url?: string;
 }
 
 export interface QuoteCreatePayload {
@@ -423,6 +492,14 @@ export interface PublicPaymentLink {
   expires_at: string;
   paid_at?: string | null;
   environment: string;
+  qr_payload?: string | null;
+  qr_generated_at?: string | null;
+  payment_rail?: string;
+  supports_qr?: boolean;
+  max_qr_amount?: number;
+  suggested_splits?: number;
+  rail_message?: string | null;
+  bank_account_info?: string | null;
 }
 
 export interface AgingBuckets {
