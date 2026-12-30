@@ -18,6 +18,7 @@ import {
   IconX,
   IconCash,
   IconBrandWhatsapp,
+  IconShieldCheck,
 } from '@tabler/icons-react';
 import { useAuth } from '../../context/AuthContext';
 import { ThemeToggle } from '../ui/ThemeToggle';
@@ -134,6 +135,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <NavLink to="/invoices" className={navClass} onClick={handleLinkClick}>
               <IconFileInvoice size={17} className="sidebar-icon shrink-0" />
               {!collapsed && <span className="sidebar-text">Facturas DIAN</span>}
+            </NavLink>
+          )}
+
+          {hasModule('dian_invoicing') && (
+            <NavLink to="/fiscal" className={navClass} onClick={handleLinkClick}>
+              <IconShieldCheck size={17} className="sidebar-icon shrink-0" />
+              {!collapsed && <span className="sidebar-text">Centro Fiscal DIAN</span>}
             </NavLink>
           )}
 

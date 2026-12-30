@@ -17,6 +17,7 @@ from app.api import modules
 from app.api import quotes
 from app.api import catalog
 from app.api import payments
+from app.api import fiscal
 from app.core.database import engine
 
 app = FastAPI(
@@ -48,6 +49,7 @@ app.include_router(modules.router, prefix=f"{settings.API_V1_STR}/modules", tags
 app.include_router(quotes.router, prefix=f"{settings.API_V1_STR}/quotes", tags=["Quotes"])
 app.include_router(catalog.router, prefix=f"{settings.API_V1_STR}/catalog", tags=["Catalog"])
 app.include_router(payments.router, prefix=f"{settings.API_V1_STR}/payments", tags=["Payments & Receivables"])
+app.include_router(fiscal.router, prefix=f"{settings.API_V1_STR}/fiscal", tags=["Fiscal V2 (DIAN / Factus)"])
 app.include_router(auth.router, prefix=f"{settings.API_V1_STR}/auth", tags=["Authentication"])
 
 @app.on_event("startup")
@@ -263,6 +265,82 @@ def _run_startup_ddl(session, token_blacklist):
             );
             CREATE INDEX IF NOT EXISTS idx_public_ai_usage_hash ON public.ai_usage_logs(media_hash);
             CREATE INDEX IF NOT EXISTS idx_public_ai_usage_created ON public.ai_usage_logs(created_at);
+
+            CREATE TABLE IF NOT EXISTS public.credit_notes (
+                id SERIAL PRIMARY KEY,
+                credit_note_number VARCHAR NOT NULL,
+                invoice_id INTEGER NOT NULL,
+                invoice_number VARCHAR NOT NULL,
+                contact_id INTEGER,
+                correction_concept_code VARCHAR DEFAULT '1',
+                reason TEXT NOT NULL,
+                subtotal NUMERIC(12,2) DEFAULT 0,
+                tax NUMERIC(12,2) DEFAULT 0,
+                total NUMERIC(12,2) DEFAULT 0,
+                items JSONB DEFAULT '[]',
+                cude VARCHAR,
+                dian_status VARCHAR DEFAULT 'accepted',
+                dian_response JSONB,
+                issued_at TIMESTAMP DEFAULT NOW()
+            );
+            CREATE TABLE IF NOT EXISTS public.support_documents (
+                id SERIAL PRIMARY KEY,
+                document_number VARCHAR NOT NULL,
+                supplier_name VARCHAR NOT NULL,
+                supplier_nit VARCHAR NOT NULL,
+                supplier_email VARCHAR,
+                supplier_phone VARCHAR,
+                payment_method_code VARCHAR DEFAULT '10',
+                subtotal NUMERIC(12,2) DEFAULT 0,
+                retefuente_amount NUMERIC(12,2) DEFAULT 0,
+                total NUMERIC(12,2) DEFAULT 0,
+                items JSONB DEFAULT '[]',
+                cuds VARCHAR,
+                dian_status VARCHAR DEFAULT 'accepted',
+                dian_response JSONB,
+                accounting_entry_id INTEGER,
+                issued_at TIMESTAMP DEFAULT NOW()
+            );
+            CREATE TABLE IF NOT EXISTS public.received_invoices (
+                id SERIAL PRIMARY KEY,
+                supplier_name VARCHAR NOT NULL,
+                supplier_nit VARCHAR NOT NULL,
+                invoice_number VARCHAR NOT NULL,
+                cufe VARCHAR,
+                issue_date TIMESTAMP DEFAULT NOW(),
+                due_date TIMESTAMP,
+                total NUMERIC(12,2) DEFAULT 0,
+                is_credit BOOLEAN DEFAULT TRUE,
+                events JSONB DEFAULT '[]',
+                radian_status VARCHAR DEFAULT 'pending',
+                accounting_entry_id INTEGER,
+                created_at TIMESTAMP DEFAULT NOW()
+            );
+            CREATE TABLE IF NOT EXISTS public.payroll_documents (
+                id SERIAL PRIMARY KEY,
+                payroll_number VARCHAR NOT NULL,
+                period_month VARCHAR NOT NULL,
+                employee_name VARCHAR NOT NULL,
+                employee_document VARCHAR NOT NULL,
+                employee_email VARCHAR,
+                contract_type VARCHAR DEFAULT 'indefinido',
+                base_salary NUMERIC(12,2) DEFAULT 0,
+                days_worked INTEGER DEFAULT 30,
+                transport_allowance NUMERIC(12,2) DEFAULT 0,
+                overtime_amount NUMERIC(12,2) DEFAULT 0,
+                bonuses NUMERIC(12,2) DEFAULT 0,
+                health_deduction NUMERIC(12,2) DEFAULT 0,
+                pension_deduction NUMERIC(12,2) DEFAULT 0,
+                other_deductions NUMERIC(12,2) DEFAULT 0,
+                total_accrued NUMERIC(12,2) DEFAULT 0,
+                total_deductions NUMERIC(12,2) DEFAULT 0,
+                net_pay NUMERIC(12,2) DEFAULT 0,
+                cune VARCHAR,
+                dian_status VARCHAR DEFAULT 'accepted',
+                dian_response JSONB,
+                accounting_entry_id INTEGER,
+                issued_at TIMESTAMP DEFAULT NOW()
+            );
         '''))
         session.commit()
         
@@ -435,6 +513,86 @@ def _run_startup_ddl(session, token_blacklist):
 
                 CREATE INDEX IF NOT EXISTS idx_{schema}_ai_usage_hash ON "{schema}".ai_usage_logs(media_hash);
                 CREATE INDEX IF NOT EXISTS idx_{schema}_ai_usage_created ON "{schema}".ai_usage_logs(created_at);
+
+                CREATE TABLE IF NOT EXISTS "{schema}".credit_notes (
+                    id SERIAL PRIMARY KEY,
+                    credit_note_number VARCHAR NOT NULL,
+                    invoice_id INTEGER NOT NULL,
+                    invoice_number VARCHAR NOT NULL,
+                    contact_id INTEGER,
+                    correction_concept_code VARCHAR DEFAULT '1',
+                    reason TEXT NOT NULL,
+                    subtotal NUMERIC(12,2) DEFAULT 0,
+                    tax NUMERIC(12,2) DEFAULT 0,
+                    total NUMERIC(12,2) DEFAULT 0,
+                    items JSONB DEFAULT '[]',
+                    cude VARCHAR,
+                    dian_status VARCHAR DEFAULT 'accepted',
+                    dian_response JSONB,
+                    issued_at TIMESTAMP DEFAULT NOW()
+                );
+                CREATE TABLE IF NOT EXISTS "{schema}".support_documents (
+                    id SERIAL PRIMARY KEY,
+                    document_number VARCHAR NOT NULL,
+                    supplier_name VARCHAR NOT NULL,
+                    supplier_nit VARCHAR NOT NULL,
+                    supplier_email VARCHAR,
+                    supplier_phone VARCHAR,
+                    payment_method_code VARCHAR DEFAULT '10',
+                    subtotal NUMERIC(12,2) DEFAULT 0,
+                    retefuente_amount NUMERIC(12,2) DEFAULT 0,
+                    total NUMERIC(12,2) DEFAULT 0,
+                    items JSONB DEFAULT '[]',
+                    cuds VARCHAR,
+                    dian_status VARCHAR DEFAULT 'accepted',
+                    dian_response JSONB,
+                    accounting_entry_id INTEGER,
+                    issued_at TIMESTAMP DEFAULT NOW()
+                );
+                CREATE TABLE IF NOT EXISTS "{schema}".received_invoices (
+                    id SERIAL PRIMARY KEY,
+                    supplier_name VARCHAR NOT NULL,
+                    supplier_nit VARCHAR NOT NULL,
+                    invoice_number VARCHAR NOT NULL,
+                    cufe VARCHAR,
+                    issue_date TIMESTAMP DEFAULT NOW(),
+                    due_date TIMESTAMP,
+                    total NUMERIC(12,2) DEFAULT 0,
+                    is_credit BOOLEAN DEFAULT TRUE,
+                    events JSONB DEFAULT '[]',
+                    radian_status VARCHAR DEFAULT 'pending',
+                    accounting_entry_id INTEGER,
+                    created_at TIMESTAMP DEFAULT NOW()
+                );
+                CREATE TABLE IF NOT EXISTS "{schema}".payroll_documents (
+                    id SERIAL PRIMARY KEY,
+                    payroll_number VARCHAR NOT NULL,
+                    period_month VARCHAR NOT NULL,
+                    employee_name VARCHAR NOT NULL,
+                    employee_document VARCHAR NOT NULL,
+                    employee_email VARCHAR,
+                    contract_type VARCHAR DEFAULT 'indefinido',
+                    base_salary NUMERIC(12,2) DEFAULT 0,
+                    days_worked INTEGER DEFAULT 30,
+                    transport_allowance NUMERIC(12,2) DEFAULT 0,
+                    overtime_amount NUMERIC(12,2) DEFAULT 0,
+                    bonuses NUMERIC(12,2) DEFAULT 0,
+                    health_deduction NUMERIC(12,2) DEFAULT 0,
+                    pension_deduction NUMERIC(12,2) DEFAULT 0,
+                    other_deductions NUMERIC(12,2) DEFAULT 0,
+                    total_accrued NUMERIC(12,2) DEFAULT 0,
+                    total_deductions NUMERIC(12,2) DEFAULT 0,
+                    net_pay NUMERIC(12,2) DEFAULT 0,
+                    cune VARCHAR,
+                    dian_status VARCHAR DEFAULT 'accepted',
+                    dian_response JSONB,
+                    accounting_entry_id INTEGER,
+                    issued_at TIMESTAMP DEFAULT NOW()
+                );
+                CREATE INDEX IF NOT EXISTS idx_{schema}_cn_invoice ON "{schema}".credit_notes(invoice_id);
+                CREATE INDEX IF NOT EXISTS idx_{schema}_dse_nit ON "{schema}".support_documents(supplier_nit);
+                CREATE INDEX IF NOT EXISTS idx_{schema}_radian_status ON "{schema}".received_invoices(radian_status);
+                CREATE INDEX IF NOT EXISTS idx_{schema}_payroll_period ON "{schema}".payroll_documents(period_month);
 
                 CREATE TABLE IF NOT EXISTS "{schema}".payments (
                     id SERIAL PRIMARY KEY,

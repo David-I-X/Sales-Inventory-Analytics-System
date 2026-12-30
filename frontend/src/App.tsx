@@ -17,6 +17,7 @@ import PublicPayment from './pages/PublicPayment';
 import PublicQuoteApproval from './pages/PublicQuoteApproval';
 import PublicAccountantPortal from './pages/PublicAccountantPortal';
 import Inbox from './pages/Inbox';
+import FiscalCenter from './pages/FiscalCenter';
 
 function App() {
   return (
@@ -53,6 +54,12 @@ function App() {
       <Route path="/invoices" element={
         <AppLayout title="Facturas DIAN">
           <Invoices />
+        </AppLayout>
+      } />
+
+      <Route path="/fiscal" element={
+        <AppLayout title="Centro Fiscal DIAN">
+          <FiscalCenter />
         </AppLayout>
       } />
 

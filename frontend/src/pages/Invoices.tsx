@@ -192,7 +192,11 @@ export default function Invoices() {
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Link to="/fiscal" className="btn btn-secondary flex items-center gap-1.5">
+            <IconFileText size={16} />
+            <span>Centro Fiscal (NC / DSE / RADIAN)</span>
+          </Link>
           <button className="btn btn-secondary flex items-center gap-1.5" onClick={fetchData} title="Actualizar datos">
             <IconRefresh size={16} />
             <span>Actualizar</span>
