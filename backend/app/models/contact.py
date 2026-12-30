@@ -19,6 +19,7 @@ class Contact(SQLModel, table=True):
     funnel_stage: str = Field(default="new")
     lead_score: float = Field(default=0.0)
     metadata_: Optional[Dict[str, Any]] = Field(default=None, sa_column=Column("metadata", JSON))
+    ai_paused_until: Optional[datetime] = Field(default=None)
     created_at: datetime = Field(default_factory=get_utc_now)
     updated_at: datetime = Field(default_factory=get_utc_now)
     

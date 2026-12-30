@@ -59,7 +59,7 @@ jobs:
       - name: Run Backend Unit Tests (pytest)
         working-directory: ./backend
         run: |
-          pytest tests/test_auth.py tests/test_https_config.py tests/test_modules_pure.py tests/test_quotes_pure.py tests/test_payments_pure.py tests/test_ops_and_nlp.py
+          pytest tests/test_auth.py tests/test_https_config.py tests/test_modules_pure.py tests/test_quotes_pure.py tests/test_payments_pure.py tests/test_ops_and_nlp.py tests/test_sprint1_pure.py tests/test_sprint2_pure.py
 
   deploy:
     name: Deploy to Production

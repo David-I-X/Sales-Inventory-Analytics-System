@@ -609,9 +609,105 @@ export default function Modules() {
                   </div>
                 )}
 
+                {configuringModule.slug === 'crm_whatsapp' && (
+                  <div className="space-y-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="input-label block mb-1.5">Phone Number ID (Meta)</label>
+                        <input
+                          type="text"
+                          placeholder="Ej: 109988776655443"
+                          className="input font-mono text-xs"
+                          value={String(formSettings.whatsapp_phone_number_id ?? '')}
+                          onChange={(e) => setSettingVal('whatsapp_phone_number_id', e.target.value)}
+                        />
+                      </div>
+                      <div>
+                        <label className="input-label block mb-1.5">WABA ID (WhatsApp Business)</label>
+                        <input
+                          type="text"
+                          placeholder="Ej: 204455667788990"
+                          className="input font-mono text-xs"
+                          value={String(formSettings.whatsapp_business_account_id ?? '')}
+                          onChange={(e) =>
+                            setSettingVal('whatsapp_business_account_id', e.target.value)
+                          }
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="input-label block mb-1.5">
+                        Access Token de Meta Cloud API
+                      </label>
+                      <input
+                        type="password"
+                        autoComplete="off"
+                        placeholder="Dejar vacío para operar en Modo Sandbox seguro"
+                        className="input font-mono text-xs"
+                        value={String(formSettings.whatsapp_access_token ?? '')}
+                        onChange={(e) => setSettingVal('whatsapp_access_token', e.target.value)}
+                      />
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+                      <label className="flex items-center gap-2 text-xs text-[var(--text-primary)] cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(formSettings.coexistence_enabled ?? true)}
+                          onChange={(e) => setSettingVal('coexistence_enabled', e.target.checked)}
+                          className="accent-[var(--brand-solid)]"
+                        />
+                        <span>Modo Coexistencia (pausar IA al responder humano)</span>
+                      </label>
+                      <div>
+                        <label className="input-label block mb-1">Pausa automática (minutos)</label>
+                        <input
+                          type="number"
+                          min={1}
+                          max={1440}
+                          className="input font-mono tabular-nums text-xs"
+                          value={Number(formSettings.coexistence_pause_minutes ?? 30)}
+                          onChange={(e) =>
+                            setSettingVal('coexistence_pause_minutes', Number(e.target.value))
+                          }
+                        />
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap gap-4">
+                      <label className="flex items-center gap-2 text-xs text-[var(--text-primary)] cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(formSettings.ai_ops_enabled ?? true)}
+                          onChange={(e) => setSettingVal('ai_ops_enabled', e.target.checked)}
+                          className="accent-[var(--brand-solid)]"
+                        />
+                        <span>IA Operativa (cotizar mensajes y leer comprobantes)</span>
+                      </label>
+                      <label className="flex items-center gap-2 text-xs text-[var(--text-primary)] cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(formSettings.auto_reply_enabled ?? true)}
+                          onChange={(e) => setSettingVal('auto_reply_enabled', e.target.checked)}
+                          className="accent-[var(--brand-solid)]"
+                        />
+                        <span>Auto-respuesta activa</span>
+                      </label>
+                    </div>
+                    <div>
+                      <label className="input-label block mb-1.5">Mensaje de bienvenida</label>
+                      <textarea
+                        rows={2}
+                        className="input !h-auto py-2 text-xs"
+                        value={String(formSettings.welcome_message ?? '')}
+                        onChange={(e) => setSettingVal('welcome_message', e.target.value)}
+                      />
+                    </div>
+                  </div>
+                )}
+
                 {configuringModule.slug !== 'dian_invoicing' &&
                   configuringModule.slug !== 'quotes' &&
-                  configuringModule.slug !== 'accounting' && (
+                  configuringModule.slug !== 'accounting' &&
+                  configuringModule.slug !== 'crm_whatsapp' && (
                     <div className="space-y-3">
                       {settingsEntries.length === 0 ? (
                         <p className="text-xs text-[var(--text-muted)] py-4 text-center border border-dashed border-[var(--border-subtle)] rounded-lg">

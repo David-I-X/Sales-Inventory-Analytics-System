@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../services/api';
+import { useAuth } from '../context/AuthContext';
 import type {
   Contact,
   Invoice,
@@ -16,7 +17,41 @@ import {
   IconClock,
   IconChevronRight,
   IconShoppingCart,
+  IconBrandWhatsapp,
+  IconBolt,
 } from '@tabler/icons-react';
+
+interface ActionCenterItem {
+  id: string;
+  priority: number;
+  action_type: 'overdue_invoice' | 'stalled_quote' | 'due_soon_invoice';
+  entity_type: 'invoice' | 'quote';
+  entity_id: number;
+  document_number: string;
+  contact_id: number | null;
+  contact_name: string;
+  contact_phone: string | null;
+  amount_cop: number;
+  days_delta: number;
+  label: string;
+  suggested_message: string;
+  wa_me_url: string;
+  approval_url: string | null;
+}
+
+interface ActionCenterResponse {
+  money_at_stake_cop: number;
+  overdue_cop: number;
+  stalled_quotes_cop: number;
+  due_soon_cop: number;
+  counts: {
+    overdue: number;
+    stalled_quotes: number;
+    due_soon: number;
+    total: number;
+  };
+  actions: ActionCenterItem[];
+}
 
 interface LeadRankingApiResponse {
   total_leads_analyzed: number;
@@ -25,12 +60,16 @@ interface LeadRankingApiResponse {
 }
 
 export default function Dashboard() {
+  const { hasModule } = useAuth();
   const [contactsMap, setContactsMap] = useState<Record<number, string>>({});
   const [contactsCount, setContactsCount] = useState<number>(0);
   const [invoicesList, setInvoicesList] = useState<Invoice[]>([]);
   const [invoicesCount, setInvoicesCount] = useState<number>(0);
   const [accountingDash, setAccountingDash] = useState<AccountingDashboard | null>(null);
   const [inventoryDash, setInventoryDash] = useState<InventoryDashboard | null>(null);
+  const [actionCenter, setActionCenter] = useState<ActionCenterResponse | null>(null);
+  const [dunningBusyId, setDunningBusyId] = useState<number | null>(null);
+  const [dunningFeedback, setDunningFeedback] = useState<string>('');
   const [topLead, setTopLead] = useState<LeadScoreItem | null>(null);
   const [recentAlerts, setRecentAlerts] = useState<MlAlert[]>([]);
   const [topLeadsList, setTopLeadsList] = useState<LeadScoreItem[]>([]);
@@ -42,7 +81,7 @@ export default function Dashboard() {
       setIsLoading(true);
       setError('');
       try {
-        const [contactsData, invoicesData, alertsData, leadsRes, accData, invData] =
+        const [contactsData, invoicesData, alertsData, leadsRes, accData, invData, actionData] =
           await Promise.all([
             api.get<Contact[]>('/contacts').catch(() => []),
             api.get<Invoice[]>('/dian/invoices').catch(() => []),
@@ -52,7 +91,10 @@ export default function Dashboard() {
               .catch(() => null),
             api.get<AccountingDashboard>('/accounting/dashboard').catch(() => null),
             api.get<InventoryDashboard>('/inventory/dashboard').catch(() => null),
+            api.get<ActionCenterResponse>('/crm/action-center').catch(() => null),
           ]);
+
+        setActionCenter(actionData);
 
         const contactLookup: Record<number, string> = {};
         if (Array.isArray(contactsData)) {
@@ -98,6 +140,36 @@ export default function Dashboard() {
 
     fetchDashboardData();
   }, []);
+
+  const handleSendDunning = async (item: ActionCenterItem) => {
+    if (item.entity_type !== 'invoice') return;
+    setDunningBusyId(item.entity_id);
+    setDunningFeedback('');
+    try {
+      const res = await api.post<{
+        status: string;
+        already_sent_today: boolean;
+        delivery_mode: string;
+        wa_me_url?: string;
+      }>(`/crm/dunning/${item.entity_id}/send`, {});
+      if (res.already_sent_today) {
+        setDunningFeedback(`Ya se envió recordatorio hoy para ${item.document_number}.`);
+      } else if (res.delivery_mode === 'sandbox' && res.wa_me_url) {
+        setDunningFeedback(
+          `Recordatorio preparado para ${item.document_number} (sandbox). Abriendo WhatsApp...`
+        );
+        window.open(res.wa_me_url, '_blank', 'noopener,noreferrer');
+      } else {
+        setDunningFeedback(`Cobranza enviada por WhatsApp para ${item.document_number}.`);
+      }
+    } catch (err) {
+      setDunningFeedback(
+        err instanceof Error ? err.message : 'No se pudo enviar el recordatorio.'
+      );
+    } finally {
+      setDunningBusyId(null);
+    }
+  };
 
   const formatCOP = (amount: number) => {
     return new Intl.NumberFormat('es-CO', {
@@ -213,7 +285,7 @@ export default function Dashboard() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
-          {topLead && (
+          {hasModule('ml_leads') && topLead && (
             <Link
               to="/ml"
               className="badge badge-ml py-1.5 px-2.5 text-xs w-full sm:w-auto justify-between sm:justify-start"
@@ -312,6 +384,139 @@ export default function Dashboard() {
           </div>
         </div>
       </section>
+
+      {/* Centro de Acciones de Hoy (Cobranza & Cotizaciones Quietas) */}
+      {actionCenter && (
+        <section className="card">
+          <div className="card-header flex-wrap gap-3">
+            <div>
+              <div className="flex items-center gap-2">
+                <IconBolt size={16} style={{ color: 'var(--brand-primary)' }} />
+                <h2 className="text-[14px] font-semibold text-[var(--text-primary)]">
+                  Centro de Acciones de Hoy
+                </h2>
+                <span className="badge badge-neutral mono-num">
+                  {actionCenter.counts.total} pendientes
+                </span>
+              </div>
+              <p className="text-[12px] text-[var(--text-muted)] mt-0.5">
+                Acciones directas para recuperar cartera y destrabar cotizaciones sin esperar reportes.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="text-right">
+                <div className="text-[10.5px] uppercase tracking-wide text-[var(--text-muted)]">
+                  Plata en juego hoy
+                </div>
+                <div className="mono-num text-[18px] font-bold text-[var(--text-primary)]">
+                  {formatCOP(actionCenter.money_at_stake_cop)}
+                </div>
+              </div>
+              <Link to="/inbox" className="btn btn-secondary btn-sm">
+                <IconBrandWhatsapp size={14} />
+                <span>Abrir Bandeja</span>
+              </Link>
+            </div>
+          </div>
+
+          {dunningFeedback && (
+            <div className="mx-4 mt-3 px-3 py-2 rounded border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-xs text-[var(--text-primary)]">
+              {dunningFeedback}
+            </div>
+          )}
+
+          <div className="px-4 py-3 grid grid-cols-3 gap-3 border-b border-[var(--border-subtle)] text-xs">
+            <div>
+              <span className="text-[var(--text-muted)]">Cartera vencida: </span>
+              <strong className="mono-num" style={{ color: 'var(--status-danger-text)' }}>
+                {formatCOP(actionCenter.overdue_cop)}
+              </strong>{' '}
+              <span className="text-[var(--text-muted)]">({actionCenter.counts.overdue})</span>
+            </div>
+            <div>
+              <span className="text-[var(--text-muted)]">Cotizaciones quietas: </span>
+              <strong className="mono-num text-[var(--text-primary)]">
+                {formatCOP(actionCenter.stalled_quotes_cop)}
+              </strong>{' '}
+              <span className="text-[var(--text-muted)]">({actionCenter.counts.stalled_quotes})</span>
+            </div>
+            <div>
+              <span className="text-[var(--text-muted)]">Vence pronto: </span>
+              <strong className="mono-num" style={{ color: 'var(--status-warning-text)' }}>
+                {formatCOP(actionCenter.due_soon_cop)}
+              </strong>{' '}
+              <span className="text-[var(--text-muted)]">({actionCenter.counts.due_soon})</span>
+            </div>
+          </div>
+
+          <div className="divide-y divide-[var(--border-subtle)]">
+            {actionCenter.actions.length === 0 ? (
+              <div className="px-4 py-6 text-center text-xs text-[var(--text-muted)]">
+                ¡Excelente! No tienes facturas vencidas ni cotizaciones quietas hoy.
+              </div>
+            ) : (
+              actionCenter.actions.slice(0, 5).map((item) => (
+                <div
+                  key={item.id}
+                  className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                >
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`badge ${
+                          item.action_type === 'overdue_invoice'
+                            ? 'badge-danger'
+                            : item.action_type === 'stalled_quote'
+                            ? 'badge-warning'
+                            : 'badge-neutral'
+                        }`}
+                      >
+                        {item.label}
+                      </span>
+                      <span className="mono-num text-xs font-semibold text-[var(--text-primary)]">
+                        {item.document_number}
+                      </span>
+                      <span className="text-xs text-[var(--text-secondary)] truncate">
+                        {item.contact_name}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2.5 shrink-0">
+                    <span className="mono-num text-[13px] font-semibold text-[var(--text-primary)]">
+                      {formatCOP(item.amount_cop)}
+                    </span>
+                    {item.entity_type === 'invoice' ? (
+                      <button
+                        type="button"
+                        disabled={dunningBusyId === item.entity_id}
+                        onClick={() => handleSendDunning(item)}
+                        className="btn btn-primary btn-sm"
+                      >
+                        <IconBrandWhatsapp size={14} />
+                        <span>
+                          {dunningBusyId === item.entity_id
+                            ? 'Enviando...'
+                            : 'Cobrar por WhatsApp'}
+                        </span>
+                      </button>
+                    ) : (
+                      <a
+                        href={item.wa_me_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="btn btn-secondary btn-sm"
+                      >
+                        <IconBrandWhatsapp size={14} />
+                        <span>Seguimiento</span>
+                      </a>
+                    )}
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </section>
+      )}
 
       {/* Low Stock Operational Banner */}
       {inventoryDash && inventoryDash.low_stock_items.length > 0 && (

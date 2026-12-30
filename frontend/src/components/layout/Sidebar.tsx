@@ -17,6 +17,7 @@ import {
   IconFileText,
   IconX,
   IconCash,
+  IconBrandWhatsapp,
 } from '@tabler/icons-react';
 import { useAuth } from '../../context/AuthContext';
 import { ThemeToggle } from '../ui/ThemeToggle';
@@ -114,6 +115,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <IconUsers size={17} className="sidebar-icon shrink-0" />
             {!collapsed && <span className="sidebar-text">Contactos CRM</span>}
           </NavLink>
+
+          {hasModule('crm_whatsapp') && (
+            <NavLink to="/inbox" className={navClass} onClick={handleLinkClick}>
+              <IconBrandWhatsapp size={17} className="sidebar-icon shrink-0" />
+              {!collapsed && <span className="sidebar-text">Bandeja WhatsApp</span>}
+            </NavLink>
+          )}
 
           {hasModule('quotes') && (
             <NavLink to="/quotes" className={navClass} onClick={handleLinkClick}>

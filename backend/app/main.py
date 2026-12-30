@@ -54,14 +54,30 @@ app.include_router(auth.router, prefix=f"{settings.API_V1_STR}/auth", tags=["Aut
 def startup_event():
     """
     Al arrancar el servidor:
-    1. Crear tablas de autenticación si no existen.
-    2. Cargar blacklist de tokens desde PostgreSQL a la caché en memoria.
+    1. Adquirir advisory lock para evitar deadlocks entre workers concurrentes.
+    2. Crear tablas de autenticación y migraciones multi-tenant si no existen.
+    3. Cargar blacklist de tokens desde PostgreSQL a la caché en memoria.
     """
     from sqlmodel import Session
     from sqlalchemy import text
     from app.core.token_blacklist import token_blacklist
     
     with Session(engine) as session:
+        session.execute(text("SELECT pg_advisory_lock(74829103)"))
+        try:
+            _run_startup_ddl(session, token_blacklist)
+        except Exception:
+            session.rollback()
+            raise
+        finally:
+            session.execute(text("SELECT pg_advisory_unlock(74829103)"))
+            session.commit()
+
+
+def _run_startup_ddl(session, token_blacklist):
+    """Ejecuta migraciones DDL idempotentes bajo advisory lock de PostgreSQL."""
+    from sqlalchemy import text
+    if True:
         # Asegurar columnas modulares en public.tenants
         session.execute(text("ALTER TABLE public.tenants ADD COLUMN IF NOT EXISTS webhook_secret VARCHAR;"))
         session.execute(text("ALTER TABLE public.tenants ADD COLUMN IF NOT EXISTS enabled_modules JSONB DEFAULT '[\"dian_invoicing\", \"accounting\", \"ml_leads\"]'::jsonb;"))
@@ -214,6 +230,27 @@ def startup_event():
             );
             ALTER TABLE IF EXISTS public.payment_links ADD COLUMN IF NOT EXISTS qr_payload TEXT;
             ALTER TABLE IF EXISTS public.payment_links ADD COLUMN IF NOT EXISTS qr_generated_at TIMESTAMP;
+            ALTER TABLE IF EXISTS public.contacts ADD COLUMN IF NOT EXISTS ai_paused_until TIMESTAMP;
+
+            CREATE TABLE IF NOT EXISTS public.whatsapp_messages (
+                id SERIAL PRIMARY KEY,
+                contact_id INTEGER,
+                phone_number VARCHAR NOT NULL,
+                direction VARCHAR NOT NULL,
+                sender_type VARCHAR DEFAULT 'customer',
+                message_type VARCHAR DEFAULT 'text',
+                body TEXT NOT NULL,
+                media_url TEXT,
+                meta_message_id VARCHAR,
+                intent VARCHAR,
+                confidence DOUBLE PRECISION,
+                delivery_mode VARCHAR DEFAULT 'sandbox',
+                status VARCHAR DEFAULT 'received',
+                created_at TIMESTAMP DEFAULT NOW()
+            );
+            CREATE INDEX IF NOT EXISTS idx_public_wa_messages_contact ON public.whatsapp_messages(contact_id);
+            CREATE INDEX IF NOT EXISTS idx_public_wa_messages_phone ON public.whatsapp_messages(phone_number);
+            CREATE INDEX IF NOT EXISTS idx_public_wa_messages_meta_id ON public.whatsapp_messages(meta_message_id);
         '''))
         session.commit()
         
@@ -351,6 +388,28 @@ def startup_event():
                 ALTER TABLE IF EXISTS "{schema}".accounting_entries ADD COLUMN IF NOT EXISTS retention_amount NUMERIC(12,2) DEFAULT 0;
                 ALTER TABLE IF EXISTS "{schema}".payment_links ADD COLUMN IF NOT EXISTS qr_payload TEXT;
                 ALTER TABLE IF EXISTS "{schema}".payment_links ADD COLUMN IF NOT EXISTS qr_generated_at TIMESTAMP;
+                ALTER TABLE IF EXISTS "{schema}".contacts ADD COLUMN IF NOT EXISTS ai_paused_until TIMESTAMP;
+
+                CREATE TABLE IF NOT EXISTS "{schema}".whatsapp_messages (
+                    id SERIAL PRIMARY KEY,
+                    contact_id INTEGER,
+                    phone_number VARCHAR NOT NULL,
+                    direction VARCHAR NOT NULL,
+                    sender_type VARCHAR DEFAULT 'customer',
+                    message_type VARCHAR DEFAULT 'text',
+                    body TEXT NOT NULL,
+                    media_url TEXT,
+                    meta_message_id VARCHAR,
+                    intent VARCHAR,
+                    confidence DOUBLE PRECISION,
+                    delivery_mode VARCHAR DEFAULT 'sandbox',
+                    status VARCHAR DEFAULT 'received',
+                    created_at TIMESTAMP DEFAULT NOW()
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_{schema}_wa_messages_contact ON "{schema}".whatsapp_messages(contact_id);
+                CREATE INDEX IF NOT EXISTS idx_{schema}_wa_messages_phone ON "{schema}".whatsapp_messages(phone_number);
+                CREATE INDEX IF NOT EXISTS idx_{schema}_wa_messages_meta_id ON "{schema}".whatsapp_messages(meta_message_id);
 
                 CREATE TABLE IF NOT EXISTS "{schema}".payments (
                     id SERIAL PRIMARY KEY,

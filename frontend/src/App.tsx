@@ -16,6 +16,7 @@ import Receivables from './pages/Receivables';
 import PublicPayment from './pages/PublicPayment';
 import PublicQuoteApproval from './pages/PublicQuoteApproval';
 import PublicAccountantPortal from './pages/PublicAccountantPortal';
+import Inbox from './pages/Inbox';
 
 function App() {
   return (
@@ -34,6 +35,12 @@ function App() {
       <Route path="/contacts" element={
         <AppLayout title="Contactos">
           <Contacts />
+        </AppLayout>
+      } />
+
+      <Route path="/inbox" element={
+        <AppLayout title="Bandeja WhatsApp">
+          <Inbox />
         </AppLayout>
       } />
 

@@ -42,6 +42,12 @@ class Settings(BaseSettings):
 
     # Meta WhatsApp Cloud API
     META_VERIFY_TOKEN: str = ""
+    META_APP_SECRET: str = ""
+    META_GRAPH_API_VERSION: str = "v21.0"
+
+    # AI Providers (optional — deterministic fallback works offline)
+    GEMINI_API_KEY: str = ""
+    OPENAI_API_KEY: str = ""
 
     # Domain, HTTPS & CORS
     APP_DOMAIN: str = ""

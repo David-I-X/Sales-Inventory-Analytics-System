@@ -172,12 +172,33 @@ def ensure_tenant_schema_tables(schema: str, session: Session):
         );
         ALTER TABLE IF EXISTS "{schema}".payment_links ADD COLUMN IF NOT EXISTS qr_payload TEXT;
         ALTER TABLE IF EXISTS "{schema}".payment_links ADD COLUMN IF NOT EXISTS qr_generated_at TIMESTAMP;
+        ALTER TABLE IF EXISTS "{schema}".contacts ADD COLUMN IF NOT EXISTS ai_paused_until TIMESTAMP;
+
+        CREATE TABLE IF NOT EXISTS "{schema}".whatsapp_messages (
+            id SERIAL PRIMARY KEY,
+            contact_id INTEGER,
+            phone_number VARCHAR NOT NULL,
+            direction VARCHAR NOT NULL,
+            sender_type VARCHAR DEFAULT 'customer',
+            message_type VARCHAR DEFAULT 'text',
+            body TEXT NOT NULL,
+            media_url TEXT,
+            meta_message_id VARCHAR,
+            intent VARCHAR,
+            confidence DOUBLE PRECISION,
+            delivery_mode VARCHAR DEFAULT 'sandbox',
+            status VARCHAR DEFAULT 'received',
+            created_at TIMESTAMP DEFAULT NOW()
+        );
 
         CREATE INDEX IF NOT EXISTS idx_{schema}_payments_invoice ON "{schema}".payments(invoice_id);
         CREATE INDEX IF NOT EXISTS idx_{schema}_payments_quote ON "{schema}".payments(quote_id);
         CREATE INDEX IF NOT EXISTS idx_{schema}_payments_date ON "{schema}".payments(payment_date);
         CREATE INDEX IF NOT EXISTS idx_{schema}_payment_links_ref ON "{schema}".payment_links(reference);
         CREATE INDEX IF NOT EXISTS idx_{schema}_payment_links_status ON "{schema}".payment_links(status);
+        CREATE INDEX IF NOT EXISTS idx_{schema}_wa_messages_contact ON "{schema}".whatsapp_messages(contact_id);
+        CREATE INDEX IF NOT EXISTS idx_{schema}_wa_messages_phone ON "{schema}".whatsapp_messages(phone_number);
+        CREATE INDEX IF NOT EXISTS idx_{schema}_wa_messages_meta_id ON "{schema}".whatsapp_messages(meta_message_id);
     '''))
     session.commit()
     _verified_schemas.add(schema)

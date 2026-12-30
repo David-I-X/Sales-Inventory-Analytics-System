@@ -131,6 +131,10 @@ DEFAULT_MODULE_SETTINGS: Dict[str, Dict[str, Any]] = {
     "crm_whatsapp": {
         "whatsapp_phone_number_id": "",
         "whatsapp_business_account_id": "",
+        "whatsapp_access_token": "",
+        "coexistence_enabled": True,
+        "coexistence_pause_minutes": 30,
+        "ai_ops_enabled": True,
         "auto_reply_enabled": True,
         "welcome_message": "Hola, gracias por comunicarte con nosotros. ¿En qué podemos ayudarte?",
     },
