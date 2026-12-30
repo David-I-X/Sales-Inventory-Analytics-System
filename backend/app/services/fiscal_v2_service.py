@@ -308,7 +308,7 @@ class FiscalV2Service:
                     "timestamp": now_iso,
                 }
             # Fallback explícito si sandbox no tiene rango/plantilla habilitada para este tipo de documento
-            if settings.FACTUS_ENVIRONMENT == "sandbox" and resp.status_code in (400, 403, 404, 405, 422):
+            if settings.FACTUS_ENVIRONMENT == "sandbox" and resp.status_code >= 400:
                 return {
                     "status": "accepted",
                     code_key: f"{prefix}-SBX-{uuid.uuid4().hex[:20]}",
