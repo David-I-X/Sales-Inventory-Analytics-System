@@ -18,7 +18,6 @@ import {
   IconChevronRight,
   IconShoppingCart,
   IconBrandWhatsapp,
-  IconBolt,
   IconFileText,
   IconCash,
   IconFileInvoice,
@@ -224,6 +223,19 @@ export default function Dashboard() {
       maximumFractionDigits: 0,
     }).format(Number(amount) || 0);
 
+  const formatDateCO = (value: string) => {
+    const dt = new Date(value);
+    if (Number.isNaN(dt.getTime())) return '—';
+    const dd = String(dt.getDate()).padStart(2, '0');
+    const mm = String(dt.getMonth() + 1).padStart(2, '0');
+    const yyyy = dt.getFullYear();
+    return `${dd}/${mm}/${yyyy}`;
+  };
+
+  const currentMonthShort = new Intl.DateTimeFormat('es-CO', { month: 'short' })
+    .format(new Date())
+    .replace(/\.$/, '');
+
   const monthIncome = accountingDash?.month_income ?? 0;
   const monthNetProfit = accountingDash?.month_net_profit ?? 0;
   const netMarginPct =
@@ -330,8 +342,8 @@ export default function Dashboard() {
           <h1 className="text-[22px] font-bold tracking-[-0.025em] text-[var(--text-primary)] leading-tight">
             Hoy en tu negocio
           </h1>
-          <p className="text-[13px] text-[var(--text-secondary)] mt-1">
-            Tu centro de acción diario: conversaciones, cotizaciones, cartera por cobrar y cumplimiento DIAN.
+          <p className="text-[13px] text-[var(--text-secondary)] mt-1 whitespace-normal lg:whitespace-nowrap">
+            Conversaciones, cotizaciones, cartera por cobrar y cumplimiento DIAN en un solo lugar.
           </p>
         </div>
 
@@ -342,7 +354,7 @@ export default function Dashboard() {
               <span>WhatsApp + IA</span>
             </Link>
           ) : (
-            <Link to="/quotes" className="btn btn-primary">
+            <Link to="/quotes" className="btn btn-primary col-span-2 sm:col-span-1">
               <IconFileText size={15} />
               <span>Nueva Cotización</span>
             </Link>
@@ -377,7 +389,6 @@ export default function Dashboard() {
           <div className="card-header flex-wrap gap-3">
             <div>
               <div className="flex items-center gap-2">
-                <IconBolt size={16} style={{ color: 'var(--brand-primary)' }} />
                 <h2 className="text-[14px] font-semibold text-[var(--text-primary)]">
                   Centro de Acciones de Hoy
                 </h2>
@@ -414,10 +425,18 @@ export default function Dashboard() {
             </div>
           )}
 
-          <div className="px-4 py-2.5 grid grid-cols-1 sm:grid-cols-3 gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs">
+          <div className="px-4 py-2 grid grid-cols-1 sm:grid-cols-3 gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs">
             <div>
               <span className="text-[var(--text-muted)]">Cartera vencida: </span>
-              <strong className="mono-num" style={{ color: 'var(--status-danger-text)' }}>
+              <strong
+                className="mono-num"
+                style={{
+                  color:
+                    actionCenter.counts.overdue > 0
+                      ? 'var(--status-danger-text)'
+                      : 'var(--text-muted)',
+                }}
+              >
                 {formatCOP(actionCenter.overdue_cop)}
               </strong>{' '}
               <span className="text-[var(--text-muted)]">({actionCenter.counts.overdue})</span>
@@ -431,7 +450,15 @@ export default function Dashboard() {
             </div>
             <div>
               <span className="text-[var(--text-muted)]">Vence pronto: </span>
-              <strong className="mono-num" style={{ color: 'var(--status-warning-text)' }}>
+              <strong
+                className="mono-num"
+                style={{
+                  color:
+                    actionCenter.counts.due_soon > 0
+                      ? 'var(--status-warning-text)'
+                      : 'var(--text-muted)',
+                }}
+              >
                 {formatCOP(actionCenter.due_soon_cop)}
               </strong>{' '}
               <span className="text-[var(--text-muted)]">({actionCenter.counts.due_soon})</span>
@@ -440,14 +467,14 @@ export default function Dashboard() {
 
           <div className="divide-y divide-[var(--border-subtle)]">
             {actionCenter.actions.length === 0 ? (
-              <div className="px-4 py-6 text-center text-xs text-[var(--text-muted)]">
+              <div className="px-4 py-5 text-center text-xs text-[var(--text-muted)]">
                 ¡Al día! No tienes facturas vencidas ni cotizaciones quietas pendientes hoy.
               </div>
             ) : (
               actionCenter.actions.slice(0, 4).map((item) => (
                 <div
                   key={item.id}
-                  className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                  className="px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                 >
                   <div className="min-w-0 flex flex-wrap items-center gap-2">
                     <span
@@ -536,7 +563,7 @@ export default function Dashboard() {
             <span className="mono-num font-semibold" style={{ color: 'var(--status-success-text)' }}>
               {accountingDash?.income_count ?? invoicesCount}
             </span>
-            <span>facturas este mes</span>
+            <span>facturas en {currentMonthShort}.</span>
           </div>
         </div>
 
@@ -553,12 +580,18 @@ export default function Dashboard() {
               className="font-medium"
               style={{
                 color:
-                  accountingDash?.is_profitable !== false
+                  monthNetProfit === 0
+                    ? 'var(--text-muted)'
+                    : monthNetProfit > 0
                     ? 'var(--status-success-text)'
                     : 'var(--status-danger-text)',
               }}
             >
-              {accountingDash?.is_profitable !== false ? 'Flujo positivo' : 'Déficit operativo'}
+              {monthNetProfit === 0
+                ? 'Sin movimiento'
+                : monthNetProfit > 0
+                ? 'Flujo positivo'
+                : 'Déficit operativo'}
             </span>
           </div>
         </div>
@@ -592,11 +625,11 @@ export default function Dashboard() {
               <span className="badge badge-neutral hidden sm:inline-flex">Factus V2</span>
             </div>
             <div className="stat-value mono-num">{fiscalDocsTotal} docs</div>
-            <div className="text-[11.5px] text-[var(--text-muted)] mono-num">
+            <div className="text-[11px] text-[var(--text-muted)] mono-num whitespace-nowrap">
               {fiscalSummary?.credit_notes?.count ?? 0} NC ·{' '}
               {fiscalSummary?.support_documents?.count ?? 0} DSE ·{' '}
               {fiscalSummary?.radian_received?.count ?? 0} RADIAN ·{' '}
-              {fiscalSummary?.payroll?.count ?? 0} Nómina
+              {fiscalSummary?.payroll?.count ?? 0} Nóm.
             </div>
           </div>
         )}
@@ -668,11 +701,11 @@ export default function Dashboard() {
                   invoicesList.map((inv) => (
                     <tr key={inv.id}>
                       <td className="mono-num font-semibold">{inv.invoice_number}</td>
-                      <td className="font-medium">
+                      <td className="font-medium whitespace-nowrap truncate max-w-[190px]">
                         {contactsMap[inv.contact_id] || `Contacto #${inv.contact_id}`}
                       </td>
-                      <td className="hidden sm:table-cell font-mono tabular-nums text-xs text-[var(--text-secondary)]">
-                        {new Date(inv.issued_at).toLocaleDateString('es-CO')}
+                      <td className="hidden sm:table-cell font-mono tabular-nums text-xs text-[var(--text-secondary)] whitespace-nowrap">
+                        {formatDateCO(inv.issued_at)}
                       </td>
                       <td>{getDianBadge(inv.dian_status)}</td>
                       <td className="text-right mono-num font-semibold">{formatCOP(inv.total)}</td>
@@ -707,7 +740,7 @@ export default function Dashboard() {
                       Puente Contador Universal
                     </div>
                     <div className="text-[11.5px] text-[var(--text-muted)]">
-                      Exporta PUC, terceros y retenciones (CSV UTF-8 BOM)
+                      PUC, terceros y retenciones (CSV UTF-8)
                     </div>
                   </div>
                 </div>

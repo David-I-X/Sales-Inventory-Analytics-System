@@ -55,6 +55,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const showFiscalSection = hasModule('dian_invoicing') || hasModule('accounting');
   const showBodegaSection = hasModule('inventory') || hasModule('purchases');
+  const showMlSection = hasModule('ml_leads') || hasModule('ml_inventory');
 
   return (
     <aside
@@ -192,7 +193,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </div>
         )}
 
-        {/* 4. Sistema */}
+        {/* 4. Inteligencia (ML Predictivo — separado de administración de sistema) */}
+        {showMlSection && (
+          <div className="sidebar-section">
+            {!collapsed && <div className="sidebar-section-title">Inteligencia</div>}
+
+            <NavLink to="/ml" className={navClass} onClick={handleLinkClick}>
+              <IconBrain size={17} className="sidebar-icon shrink-0" />
+              {!collapsed && <span className="sidebar-text">Motor Predictivo IA</span>}
+            </NavLink>
+          </div>
+        )}
+
+        {/* 5. Sistema */}
         <div className="sidebar-section">
           {!collapsed && <div className="sidebar-section-title">Sistema</div>}
 
@@ -200,13 +213,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <IconApps size={17} className="sidebar-icon shrink-0" />
             {!collapsed && <span className="sidebar-text">Paquetes y Módulos</span>}
           </NavLink>
-
-          {(hasModule('ml_leads') || hasModule('ml_inventory')) && (
-            <NavLink to="/ml" className={navClass} onClick={handleLinkClick}>
-              <IconBrain size={17} className="sidebar-icon shrink-0" />
-              {!collapsed && <span className="sidebar-text">Motor Predictivo IA</span>}
-            </NavLink>
-          )}
 
           {user?.role === 'admin' && (
             <NavLink to="/users" className={navClass} onClick={handleLinkClick}>
