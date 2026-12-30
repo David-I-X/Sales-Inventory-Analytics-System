@@ -250,8 +250,8 @@ async def create_credit_note(
             )
         )
 
+    session.flush()
     session.commit()
-    session.refresh(cn)
     return cn
 
 
@@ -358,8 +358,8 @@ async def create_support_document(
         doc.accounting_entry_id = entry.id
         session.add(doc)
 
+    session.flush()
     session.commit()
-    session.refresh(doc)
     return doc
 
 
@@ -393,8 +393,8 @@ def register_received_invoice(
         created_at=now,
     )
     session.add(rec)
+    session.flush()
     session.commit()
-    session.refresh(rec)
     return rec
 
 
@@ -457,8 +457,8 @@ async def emit_radian_event(
         rec.accounting_entry_id = entry.id
 
     session.add(rec)
+    session.flush()
     session.commit()
-    session.refresh(rec)
     return rec
 
 
@@ -568,6 +568,6 @@ async def create_payroll(
         doc.accounting_entry_id = entry.id
         session.add(doc)
 
+    session.flush()
     session.commit()
-    session.refresh(doc)
     return doc

@@ -128,8 +128,8 @@ def _upsert_contact_by_phone(
         funnel_stage="new",
     )
     session.add(contact)
+    session.flush()
     session.commit()
-    session.refresh(contact)
     return contact
 
 
@@ -406,8 +406,8 @@ async def send_whatsapp(
         contact.updated_at = now
         session.add(contact)
 
+    session.flush()
     session.commit()
-    session.refresh(rec)
 
     if not result.get("success"):
         raise HTTPException(status_code=502, detail=result.get("error") or "Error enviando por Meta API")
@@ -645,8 +645,8 @@ def simulate_inbound_or_echo(
     session.add(rec)
     contact.updated_at = now
     session.add(contact)
+    session.flush()
     session.commit()
-    session.refresh(rec)
 
     paused_dt = ensure_utc(contact.ai_paused_until)
     return {
@@ -795,8 +795,8 @@ async def ai_draft_quote(
             approval_token=f"APR-{tenant.id}-{uuid.uuid4().hex[:16]}",
         )
         session.add(created_quote)
+        session.flush()
         session.commit()
-        session.refresh(created_quote)
 
     return {
         "transcript": transcript,
@@ -899,8 +899,8 @@ async def ai_parse_receipt(
             created_by="ai_ops",
         )
         session.add(entry)
+        session.flush()
         session.commit()
-        session.refresh(entry)
         expense_id = entry.id
 
     return {
@@ -1012,8 +1012,7 @@ async def send_dunning_reminder(
                 expires_at=link_data["expires_at"],
             )
             session.add(link)
-            session.commit()
-            session.refresh(link)
+            session.flush()
         except ValueError:
             link = None
 
