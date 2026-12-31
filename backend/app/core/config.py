@@ -53,7 +53,17 @@ class Settings(BaseSettings):
     APP_DOMAIN: str = ""
     ALLOWED_ORIGINS: str = "*"
 
+    # Native FastAPI MCP Server
+    MCP_ENABLED: bool = True
+
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    def get_public_base_url(self) -> str:
+        """Retorna la URL pública base del servicio si APP_DOMAIN está definido."""
+        domain = self.APP_DOMAIN.strip()
+        if domain and not domain.startswith(":"):
+            return f"https://{domain}"
+        return ""
 
     def get_allowed_origins(self) -> list[str]:
         """Resuelve orígenes CORS permitidos según ALLOWED_ORIGINS o APP_DOMAIN."""

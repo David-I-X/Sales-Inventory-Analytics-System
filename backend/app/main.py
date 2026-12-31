@@ -1,4 +1,5 @@
 import os
+from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, FileResponse
@@ -19,11 +20,43 @@ from app.api import catalog
 from app.api import payments
 from app.api import fiscal
 from app.core.database import engine
+from app.mcp import mount_vertical_mcp
+
+
+def _run_startup_init():
+    """
+    Al arrancar el servidor:
+    1. Adquirir advisory lock para evitar deadlocks entre workers concurrentes.
+    2. Crear tablas de autenticación y migraciones multi-tenant si no existen.
+    3. Cargar blacklist de tokens desde PostgreSQL a la caché en memoria.
+    """
+    from sqlmodel import Session
+    from sqlalchemy import text
+    from app.core.token_blacklist import token_blacklist
+
+    with Session(engine) as session:
+        session.execute(text("SELECT pg_advisory_lock(74829103)"))
+        try:
+            _run_startup_ddl(session, token_blacklist)
+        except Exception:
+            session.rollback()
+            raise
+        finally:
+            session.execute(text("SELECT pg_advisory_unlock(74829103)"))
+            session.commit()
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    _run_startup_init()
+    yield
+
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
     version=settings.VERSION,
-    description="SaaS Vertical B2B Backend API — Facturación DIAN, CRM WhatsApp, Motor ML, Inventario y Contabilidad",
+    description="SaaS Vertical B2B Backend API — Facturación DIAN, CRM WhatsApp, Motor ML, Inventario, Contabilidad y MCP Nativo",
+    lifespan=lifespan,
 )
 
 # CORS configuration
@@ -52,28 +85,9 @@ app.include_router(payments.router, prefix=f"{settings.API_V1_STR}/payments", ta
 app.include_router(fiscal.router, prefix=f"{settings.API_V1_STR}/fiscal", tags=["Fiscal V2 (DIAN / Factus)"])
 app.include_router(auth.router, prefix=f"{settings.API_V1_STR}/auth", tags=["Authentication"])
 
-@app.on_event("startup")
-def startup_event():
-    """
-    Al arrancar el servidor:
-    1. Adquirir advisory lock para evitar deadlocks entre workers concurrentes.
-    2. Crear tablas de autenticación y migraciones multi-tenant si no existen.
-    3. Cargar blacklist de tokens desde PostgreSQL a la caché en memoria.
-    """
-    from sqlmodel import Session
-    from sqlalchemy import text
-    from app.core.token_blacklist import token_blacklist
-    
-    with Session(engine) as session:
-        session.execute(text("SELECT pg_advisory_lock(74829103)"))
-        try:
-            _run_startup_ddl(session, token_blacklist)
-        except Exception:
-            session.rollback()
-            raise
-        finally:
-            session.execute(text("SELECT pg_advisory_unlock(74829103)"))
-            session.commit()
+# Mount native FastAPI MCP server BEFORE static/SPA catch-all routes
+if settings.MCP_ENABLED:
+    mount_vertical_mcp(app)
 
 
 def _run_startup_ddl(session, token_blacklist):
@@ -672,8 +686,13 @@ if os.path.isdir(SPA_DIR):
         Sirve el index.html del SPA para la raíz y cualquier ruta del cliente
         (React Router) excepto /api, /health, /docs, /dev-dashboard.
         """
-        # Si la petición era para la API pero no hizo match con ningún router, retornar 404 JSON
-        if full_path.startswith("api/") or full_path == "api":
+        # Si la petición era para la API o MCP pero no hizo match con ningún router, retornar 404 JSON
+        if (
+            full_path.startswith("api/")
+            or full_path == "api"
+            or full_path == "mcp"
+            or full_path.startswith("mcp/")
+        ):
             from fastapi import HTTPException
             raise HTTPException(status_code=404, detail="API endpoint not found")
 

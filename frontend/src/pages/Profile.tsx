@@ -1,8 +1,37 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../hooks/useTheme';
 import { api } from '../services/api';
-import { IconUser, IconMoon, IconSun, IconLock, IconPalette, IconShield, IconCheck, IconAlertCircle } from '@tabler/icons-react';
+import {
+  IconUser,
+  IconMoon,
+  IconSun,
+  IconLock,
+  IconPalette,
+  IconShield,
+  IconCheck,
+  IconAlertCircle,
+  IconKey,
+  IconCopy,
+  IconTrash,
+  IconPlus,
+  IconPlugConnected,
+} from '@tabler/icons-react';
+
+interface ApiKeyListItem {
+  id: number;
+  label: string;
+  key_preview: string;
+  is_active: boolean;
+  created_at: string;
+}
+
+interface ApiKeyCreatedResponse {
+  id?: number;
+  key: string;
+  label: string;
+  created_at?: string;
+}
 
 export default function Profile() {
   const { user } = useAuth();
@@ -14,6 +43,108 @@ export default function Profile() {
   const [pwdSaving, setPwdSaving] = useState(false);
   const [pwdError, setPwdError] = useState('');
   const [pwdSuccess, setPwdSuccess] = useState('');
+
+  // API & MCP Keys (solo admin)
+  const [apiKeys, setApiKeys] = useState<ApiKeyListItem[]>([]);
+  const [keysLoading, setKeysLoading] = useState(false);
+  const [newKeyLabel, setNewKeyLabel] = useState('');
+  const [creatingKey, setCreatingKey] = useState(false);
+  const [revokingId, setRevokingId] = useState<number | null>(null);
+  const [createdKey, setCreatedKey] = useState<ApiKeyCreatedResponse | null>(null);
+  const [keysError, setKeysError] = useState('');
+  const [copiedField, setCopiedField] = useState<string>('');
+
+  const isAdmin = user?.role === 'admin';
+  const mcpEndpoint =
+    typeof window !== 'undefined' ? `${window.location.origin}/mcp` : 'https://vertical-co.duckdns.org/mcp';
+
+  const loadApiKeys = async () => {
+    if (!isAdmin) return;
+    setKeysLoading(true);
+    setKeysError('');
+    try {
+      const data = await api.get<ApiKeyListItem[]>('/tenants/me/api-keys');
+      setApiKeys(Array.isArray(data) ? data : []);
+    } catch (err: unknown) {
+      setKeysError(err instanceof Error ? err.message : 'No fue posible cargar las API Keys.');
+    } finally {
+      setKeysLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (isAdmin) {
+      void loadApiKeys();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAdmin]);
+
+  const handleCreateApiKey = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCreatingKey(true);
+    setKeysError('');
+    try {
+      const res = await api.post<ApiKeyCreatedResponse>('/tenants/me/api-keys', {
+        label: newKeyLabel.trim() || 'Integración MCP / API',
+      });
+      setCreatedKey(res);
+      setNewKeyLabel('');
+      await loadApiKeys();
+    } catch (err: unknown) {
+      setKeysError(err instanceof Error ? err.message : 'No fue posible generar la API Key.');
+    } finally {
+      setCreatingKey(false);
+    }
+  };
+
+  const handleRevokeApiKey = async (keyId: number) => {
+    setRevokingId(keyId);
+    setKeysError('');
+    try {
+      await api.delete(`/tenants/me/api-keys/${keyId}`);
+      await loadApiKeys();
+    } catch (err: unknown) {
+      setKeysError(err instanceof Error ? err.message : 'No fue posible revocar la API Key.');
+    } finally {
+      setRevokingId(null);
+    }
+  };
+
+  const copyText = async (value: string, field: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedField(field);
+      setTimeout(() => setCopiedField((prev) => (prev === field ? '' : prev)), 2000);
+    } catch {
+      setKeysError('No se pudo copiar al portapapeles.');
+    }
+  };
+
+  const buildMcpConfigSnippet = (tokenValue: string) =>
+    JSON.stringify(
+      {
+        mcpServers: {
+          vertical: {
+            url: mcpEndpoint,
+            headers: {
+              Authorization: `Bearer ${tokenValue}`,
+            },
+          },
+        },
+      },
+      null,
+      2
+    );
+
+  const formatDateCO = (iso?: string) => {
+    if (!iso) return '—';
+    const dt = new Date(iso);
+    if (Number.isNaN(dt.getTime())) return '—';
+    const dd = String(dt.getDate()).padStart(2, '0');
+    const mm = String(dt.getMonth() + 1).padStart(2, '0');
+    const yyyy = dt.getFullYear();
+    return `${dd}/${mm}/${yyyy}`;
+  };
 
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -260,6 +391,156 @@ export default function Profile() {
         </div>
       </div>
       </div>
+
+      {/* API & MCP Integration Card (solo administradores) */}
+      {isAdmin && (
+        <div className="card">
+          <div className="card-header flex-wrap gap-2">
+            <div className="flex items-center gap-2">
+              <div className="icon-box icon-box-sm">
+                <IconPlugConnected size={16} />
+              </div>
+              <div>
+                <h3 className="text-sm font-semibold text-primary">Integración API &amp; MCP</h3>
+                <p className="text-[11.5px] text-[var(--text-muted)]">
+                  Conecta Claude, Cursor, ChatGPT o n8n a tu empresa usando el estándar nativo MCP.
+                </p>
+              </div>
+            </div>
+            <span className="badge badge-neutral font-mono tabular-nums text-[11px]">
+              {mcpEndpoint}
+            </span>
+          </div>
+
+          <div className="card-body space-y-5">
+            {keysError && (
+              <div className="alert-banner alert-banner-danger text-xs flex items-center gap-2">
+                <IconAlertCircle size={15} className="shrink-0" />
+                <span>{keysError}</span>
+              </div>
+            )}
+
+            {/* Generar nueva llave */}
+            <form onSubmit={handleCreateApiKey} className="flex flex-col sm:flex-row gap-2.5">
+              <input
+                type="text"
+                className="input h-9 text-sm flex-1"
+                placeholder="Etiqueta (ej. Agente Claude, Cursor o n8n)"
+                maxLength={80}
+                value={newKeyLabel}
+                onChange={(e) => setNewKeyLabel(e.target.value)}
+              />
+              <button type="submit" className="btn btn-primary btn-sm h-9 shrink-0" disabled={creatingKey}>
+                <IconPlus size={15} />
+                <span>{creatingKey ? 'Generando...' : 'Generar API Key'}</span>
+              </button>
+            </form>
+
+            {/* Llave recién creada (se muestra una sola vez) */}
+            {createdKey && (
+              <div className="p-3.5 rounded-lg border border-[var(--status-success-border)] bg-[var(--status-success-bg)] space-y-2.5">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-2 text-xs font-semibold" style={{ color: 'var(--status-success-text)' }}>
+                    <IconKey size={15} />
+                    <span>Llave creada ({createdKey.label}) — cópiala ahora, no volverá a mostrarse</span>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => void copyText(createdKey.key, 'raw_key')}
+                  >
+                    <IconCopy size={13} />
+                    <span>{copiedField === 'raw_key' ? 'Copiada' : 'Copiar llave'}</span>
+                  </button>
+                </div>
+                <div className="font-mono tabular-nums text-xs px-3 py-2 rounded border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-primary)] break-all">
+                  {createdKey.key}
+                </div>
+              </div>
+            )}
+
+            {/* Snippet mcp.json listo en 1 clic */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-[var(--text-secondary)]">
+                  Configuración lista para clientes MCP (Streamable HTTP)
+                </span>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() =>
+                    void copyText(
+                      buildMcpConfigSnippet(createdKey?.key || '<TU_API_KEY>'),
+                      'mcp_json'
+                    )
+                  }
+                >
+                  <IconCopy size={13} />
+                  <span>{copiedField === 'mcp_json' ? 'Copiada' : 'Copiar config MCP'}</span>
+                </button>
+              </div>
+              <pre className="font-mono tabular-nums text-[11.5px] leading-relaxed p-3 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-primary)] overflow-x-auto">
+                {buildMcpConfigSnippet(createdKey?.key || '<TU_API_KEY>')}
+              </pre>
+            </div>
+
+            {/* Lista de API Keys */}
+            <div className="border-t border-[var(--border-subtle)] pt-4 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-[var(--text-secondary)]">
+                  API Keys registradas
+                </span>
+                <span className="text-[11px] font-mono tabular-nums text-[var(--text-muted)]">
+                  {apiKeys.filter((k) => k.is_active).length} activas
+                </span>
+              </div>
+
+              {keysLoading ? (
+                <p className="text-xs text-[var(--text-muted)] py-2">Cargando llaves...</p>
+              ) : apiKeys.length === 0 ? (
+                <p className="text-xs text-[var(--text-muted)] py-2">
+                  Aún no has creado API Keys para conectar agentes externos o integraciones.
+                </p>
+              ) : (
+                <div className="divide-y divide-[var(--border-subtle)] border border-[var(--border-subtle)] rounded-lg overflow-hidden">
+                  {apiKeys.map((k) => (
+                    <div
+                      key={k.id}
+                      className="px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-[var(--bg-canvas)]"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-xs font-semibold text-[var(--text-primary)]">
+                            {k.label}
+                          </span>
+                          <span className={`badge ${k.is_active ? 'badge-success' : 'badge-neutral'}`}>
+                            {k.is_active ? 'Activa' : 'Revocada'}
+                          </span>
+                        </div>
+                        <div className="text-[11.5px] font-mono tabular-nums text-[var(--text-muted)] mt-0.5">
+                          {k.key_preview} · Creada {formatDateCO(k.created_at)}
+                        </div>
+                      </div>
+
+                      {k.is_active && (
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm shrink-0 hover:!text-[var(--status-danger-text)]"
+                          disabled={revokingId === k.id}
+                          onClick={() => void handleRevokeApiKey(k.id)}
+                        >
+                          <IconTrash size={13} />
+                          <span>{revokingId === k.id ? 'Revocando...' : 'Revocar'}</span>
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

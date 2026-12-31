@@ -364,21 +364,15 @@ def update_quote_status(
     return resp
 
 
-@router.post("/{quote_id}/convert-to-invoice", response_model=ConvertToInvoiceResponse, dependencies=QUOTES_GUARD)
-async def convert_quote_to_invoice(
+async def execute_convert_quote_to_invoice(
     quote_id: int,
-    background_tasks: BackgroundTasks,
-    tenant: Tenant = Depends(get_tenant_by_api_key),
-    session: Session = Depends(get_session)
-):
+    tenant: Tenant,
+    session: Session,
+    background_tasks: Optional[BackgroundTasks] = None,
+    require_approved: bool = False,
+) -> ConvertToInvoiceResponse:
     """
-    Convierte una cotización aprobada directamente en Factura Electrónica DIAN.
-    
-    1. Verifica que el módulo 'dian_invoicing' esté activo.
-    2. Envía la factura a la DIAN vía Factus API V2.
-    3. Asienta en contabilidad si 'accounting' está activo.
-    4. Descuenta inventario si 'inventory' está activo y hay productos físicos con SKU.
-    5. Actualiza la cotización a 'invoiced' y vincula el invoice_id y número oficial.
+    Lógica compartida (REST + MCP) para convertir una cotización en Factura Electrónica DIAN.
     """
     # 1. Validar que la herramienta dian_invoicing esté activa para la empresa
     modules = tenant.enabled_modules or []
@@ -396,6 +390,15 @@ async def convert_quote_to_invoice(
         raise HTTPException(
             status_code=400,
             detail=f"Esta cotización ya fue facturada previamente con el número {quote.invoice_number}."
+        )
+
+    if require_approved and quote.status != "approved":
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"Solo se pueden facturar por MCP/API cotizaciones en estado 'approved' "
+                f"(estado actual: '{quote.status}'). Aprueba la cotización primero."
+            ),
         )
 
     # 2. Verificar contacto
@@ -538,7 +541,7 @@ async def convert_quote_to_invoice(
     session.commit()
 
     # 9. Webhook en segundo plano si está configurado
-    if tenant.webhook_url:
+    if tenant.webhook_url and background_tasks is not None:
         payload = {
             "event": "quote.converted_to_invoice",
             "quote_id": quote.id,
@@ -564,6 +567,25 @@ async def convert_quote_to_invoice(
         total=invoice.total,
         cufe=invoice.cufe,
         message=f"Cotización {quote.quote_number} convertida exitosamente a Factura DIAN {official_number}."
+    )
+
+
+@router.post("/{quote_id}/convert-to-invoice", response_model=ConvertToInvoiceResponse, dependencies=QUOTES_GUARD)
+async def convert_quote_to_invoice(
+    quote_id: int,
+    background_tasks: BackgroundTasks,
+    tenant: Tenant = Depends(get_tenant_by_api_key),
+    session: Session = Depends(get_session)
+):
+    """
+    Convierte una cotización aprobada directamente en Factura Electrónica DIAN.
+    """
+    return await execute_convert_quote_to_invoice(
+        quote_id=quote_id,
+        tenant=tenant,
+        session=session,
+        background_tasks=background_tasks,
+        require_approved=False,
     )
 
 

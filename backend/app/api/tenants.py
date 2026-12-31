@@ -1,9 +1,22 @@
-from fastapi import APIRouter, Depends, HTTPException
+from typing import List, Optional
+from fastapi import APIRouter, Depends, HTTPException, Header, status
+from jose import JWTError, jwt
 from sqlmodel import Session, select
 from sqlalchemy import text
+from app.core.config import settings
 from app.core.database import get_session, engine
+from app.core.auth import get_current_admin
+from app.core.token_blacklist import token_blacklist
 from app.models.tenant import Tenant, ApiKey
-from app.schemas.tenant import TenantCreate, TenantResponse, ApiKeyResponse, WebhookUpdate
+from app.models.user import User
+from app.schemas.tenant import (
+    TenantCreate,
+    TenantResponse,
+    ApiKeyCreate,
+    ApiKeyListItem,
+    ApiKeyResponse,
+    WebhookUpdate,
+)
 from app.core.tenant import get_tenant_by_api_key
 from sqlmodel import SQLModel
 import secrets
@@ -225,23 +238,151 @@ def register_tenant(tenant_in: TenantCreate, session: Session = Depends(get_sess
     
     return tenant
 
+def _mask_api_key(raw_key: str) -> str:
+    if len(raw_key) <= 16:
+        return f"{raw_key[:6]}••••"
+    return f"{raw_key[:12]}••••{raw_key[-4:]}"
+
+
+def _require_tenant_admin_bearer(
+    authorization: Optional[str],
+    tenant_id: int,
+    session: Session,
+) -> User:
+    if not authorization or not authorization.lower().startswith("bearer "):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Este tenant ya tiene usuarios registrados. Autentícate como admin con Bearer Token.",
+        )
+    token = authorization.split(" ", 1)[1].strip()
+    try:
+        payload = jwt.decode(
+            token, settings.JWT_SECRET_KEY, algorithms=[settings.JWT_ALGORITHM]
+        )
+        email = payload.get("sub")
+        jti = payload.get("jti")
+        if not email or not jti:
+            raise HTTPException(status_code=401, detail="Token inválido")
+        if token_blacklist.is_blacklisted(jti, session):
+            raise HTTPException(status_code=401, detail="Token revocado")
+    except JWTError:
+        raise HTTPException(status_code=401, detail="Token inválido o expirado")
+
+    user = session.exec(select(User).where(User.email == email)).first()
+    if not user or not user.is_active:
+        raise HTTPException(status_code=401, detail="Usuario inactivo o no encontrado")
+    if user.tenant_id != tenant_id or user.role != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Solo un administrador de este tenant puede generar API Keys.",
+        )
+    return user
+
+
+@router.get("/me/api-keys", response_model=List[ApiKeyListItem])
+def list_my_api_keys(
+    current_user: User = Depends(get_current_admin),
+    session: Session = Depends(get_session),
+):
+    """Lista las API Keys del tenant actual (enmascaradas) para autogestión de integraciones y MCP."""
+    rows = session.exec(
+        select(ApiKey)
+        .where(ApiKey.tenant_id == current_user.tenant_id)
+        .order_by(ApiKey.created_at.desc())
+    ).all()
+    return [
+        ApiKeyListItem(
+            id=k.id,
+            label=k.label,
+            key_preview=_mask_api_key(k.key),
+            is_active=bool(k.is_active),
+            created_at=k.created_at,
+        )
+        for k in rows
+        if k.id is not None
+    ]
+
+
+@router.post("/me/api-keys", response_model=ApiKeyResponse)
+def create_my_api_key(
+    payload: ApiKeyCreate,
+    current_user: User = Depends(get_current_admin),
+    session: Session = Depends(get_session),
+):
+    """Genera una nueva API Key `sk_live_...` para el tenant del admin autenticado."""
+    label = (payload.label or "Integración MCP / API").strip()[:80]
+    raw_key = f"sk_live_{secrets.token_urlsafe(24)}"
+    api_key = ApiKey(
+        tenant_id=current_user.tenant_id,
+        key=raw_key,
+        label=label,
+    )
+    session.add(api_key)
+    session.flush()
+    session.commit()
+    return ApiKeyResponse(
+        id=api_key.id,
+        key=raw_key,
+        label=api_key.label,
+        created_at=api_key.created_at,
+    )
+
+
+@router.delete("/me/api-keys/{key_id}")
+def revoke_my_api_key(
+    key_id: int,
+    current_user: User = Depends(get_current_admin),
+    session: Session = Depends(get_session),
+):
+    """Revoca inmediatamente una API Key perteneciente al tenant del admin autenticado."""
+    api_key = session.exec(
+        select(ApiKey).where(
+            ApiKey.id == key_id,
+            ApiKey.tenant_id == current_user.tenant_id,
+        )
+    ).first()
+    if not api_key:
+        raise HTTPException(status_code=404, detail="API Key no encontrada.")
+    api_key.is_active = False
+    session.add(api_key)
+    session.commit()
+    return {"status": "revoked", "id": key_id}
+
+
 @router.post("/{tenant_id}/api-keys", response_model=ApiKeyResponse)
-def generate_api_key(tenant_id: int, label: str = "default", session: Session = Depends(get_session)):
+def generate_api_key(
+    tenant_id: int,
+    label: str = "default",
+    authorization: Optional[str] = Header(default=None),
+    session: Session = Depends(get_session),
+):
     """
     Generates a new API Key for a tenant.
+    Bootstrap allowed only when the tenant has no users yet; otherwise requires
+    an admin Bearer token belonging to the same tenant.
     """
     tenant = session.get(Tenant, tenant_id)
     if not tenant:
         raise HTTPException(status_code=404, detail="Tenant not found")
-        
-    # Generate key
+
+    existing_user = session.exec(
+        select(User).where(User.tenant_id == tenant_id)
+    ).first()
+    if existing_user is not None:
+        _require_tenant_admin_bearer(authorization, tenant_id, session)
+
     raw_key = f"sk_live_{secrets.token_urlsafe(24)}"
-    
     api_key = ApiKey(tenant_id=tenant.id, key=raw_key, label=label)
     session.add(api_key)
+    session.flush()
     session.commit()
-    
-    return ApiKeyResponse(key=raw_key, label=label)
+
+    return ApiKeyResponse(
+        id=api_key.id,
+        key=raw_key,
+        label=api_key.label,
+        created_at=api_key.created_at,
+    )
 
 @router.get("/me", response_model=TenantResponse)
 def get_current_tenant(tenant: Tenant = Depends(get_tenant_by_api_key)):
