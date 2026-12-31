@@ -87,7 +87,7 @@ class VerticalApiKeyVerifier(TokenVerifier):
     """Verificador Bearer nativo de FastMCP para Vertical SaaS multi-tenant."""
 
     async def verify_token(self, token: str) -> Optional[AccessToken]:
-        with Session(engine) as session:
+        with Session(engine, expire_on_commit=False) as session:
             info = authenticate_mcp_token_sync(token, session)
             if not info:
                 return None
@@ -118,7 +118,7 @@ def tenant_mcp_session(
     if not tenant_id:
         raise ValueError("El token MCP no contiene un tenant_id válido.")
 
-    with Session(engine) as session:
+    with Session(engine, expire_on_commit=False) as session:
         tenant = session.get(Tenant, int(tenant_id))
         if not tenant or not tenant.is_active:
             raise ValueError("La empresa asociada a esta API Key no existe o está inactiva.")

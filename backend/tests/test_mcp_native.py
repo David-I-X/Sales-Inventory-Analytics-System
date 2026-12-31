@@ -298,3 +298,8 @@ class TestApiKeysEndpointHardening:
             assert client.get("/api/v1/tenants/me/api-keys").status_code == 401
             assert client.post("/api/v1/tenants/me/api-keys", json={"label": "x"}).status_code == 401
             assert client.delete("/api/v1/tenants/me/api-keys/1").status_code == 401
+
+    def test_mcp_auth_uses_expire_on_commit_false(self):
+        src = (BACKEND_DIR / "app" / "core" / "mcp_auth.py").read_text(encoding="utf-8")
+        assert "Session(engine)" not in src
+        assert "Session(engine, expire_on_commit=False)" in src

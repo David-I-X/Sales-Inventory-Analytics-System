@@ -371,8 +371,7 @@ def mount_vertical_mcp(app: FastAPI):
             )
             session.add(contact)
             session.flush()
-            session.commit()
-            return {
+            response = {
                 "status": "created",
                 "contact": {
                     "id": contact.id,
@@ -383,6 +382,8 @@ def mount_vertical_mcp(app: FastAPI):
                     "funnel_stage": contact.funnel_stage,
                 },
             }
+            session.commit()
+            return response
 
     @mcp.tool
     def create_quote_from_text(
@@ -455,10 +456,8 @@ def mount_vertical_mcp(app: FastAPI):
             )
             session.add(quote)
             session.flush()
-            session.commit()
-
             base_url = _public_base_url()
-            return {
+            response = {
                 "quote_id": quote.id,
                 "quote_number": quote.quote_number,
                 "status": quote.status,
@@ -470,6 +469,8 @@ def mount_vertical_mcp(app: FastAPI):
                 "approval_url": f"{base_url}/q/{approval_token}" if base_url else f"/q/{approval_token}",
                 "engine_mode": "rapidfuzz_local_zero_cost",
             }
+            session.commit()
+            return response
 
     @mcp.tool
     def create_payment_link(
@@ -512,8 +513,7 @@ def mount_vertical_mcp(app: FastAPI):
             )
             session.add(link)
             session.flush()
-            session.commit()
-            return {
+            response = {
                 "link_id": link.id,
                 "reference": link.reference,
                 "amount_cop": float(link.amount),
@@ -523,6 +523,8 @@ def mount_vertical_mcp(app: FastAPI):
                 "payment_rail": rail["rail"],
                 "rail_message": rail["message"],
             }
+            session.commit()
+            return response
 
     @mcp.tool
     async def issue_dian_invoice_from_quote(quote_id: int) -> Dict[str, Any]:
